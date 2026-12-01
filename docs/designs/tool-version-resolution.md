@@ -7,7 +7,7 @@
 
 ## Overview
 
-Repotainer will use version declarations from the selected scan to recommend tool requests for Mise. The resolution policy applies across tools, with Python as the first case because Repotainer already reads `.python-version` and `project.requires-python`. The host derives requests from repository evidence. Before writing files, Repotainer shows its recommendations and collects separate decisions for replacing existing Dev Container and Mise configuration. The Dev Container post-create script runs `mise install` to attempt installation. [Version format research](../../version-format-research.md) · [Current Mise generation](mise-tool-configuration.md#from-detection-to-configuration)
+Repotainer will use version declarations from the selected scan to recommend tool requests for Mise. The resolution policy applies across tools, with Python as the first case because Repotainer already reads `.python-version` and `project.requires-python`. The host derives requests from repository evidence. Before writing files, Repotainer shows its recommendations and collects separate decisions for replacing existing Dev Container and Mise configuration. The Dev Container post-create script runs `mise install` to attempt installation. [Current Mise generation](mise-tool-configuration.md#from-detection-to-configuration)
 
 ## The problem
 
@@ -174,19 +174,19 @@ On a handled write failure, remove files created by this run and restore all bac
 
 ### Always request `latest`
 
-The current behavior keeps generation simple and lets Mise select a release at setup time. A newer release can fall outside a declared range or differ from the version the project uses for development. Use a repository-derived request wherever the resolution rules produce one. Keep `latest` for missing evidence, the specified fallbacks, and the final interactive menu option. [Current expected results](mise-tool-configuration.md#expected-results) · [Conflict discussion](../../version-format-research.md#when-source-priority-cannot-break-a-tie)
+The current behavior keeps generation simple and lets Mise select a release at setup time. A newer release can fall outside a declared range or differ from the version the project uses for development. Use a repository-derived request wherever the resolution rules produce one. Keep `latest` for missing evidence, the specified fallbacks, and the final interactive menu option. [Current expected results](mise-tool-configuration.md#expected-results)
 
 ### Require a release lookup on the host
 
-`mise ls-remote` can list backend versions and help find a published patch that meets a constraint. Requiring it on the host would add a CLI dependency. A hosted catalog would require network access, and its results would depend on coverage, freshness, and rate limits. The upstream Rust library is internal, and the reviewed cache documentation provides no third-party resolver contract. Derive requests from repository evidence offline and let Mise attempt installation in the container. Revisit catalog lookup if finding a substitute for an unavailable candidate becomes a requirement. [Mise integration research](../../version-format-research.md#mise-integration-on-the-host)
+`mise ls-remote` can list backend versions and help find a published patch that meets a constraint. Requiring it on the host would add a CLI dependency. A hosted catalog would require network access, and its results would depend on coverage, freshness, and rate limits. The upstream Rust library is internal, and the reviewed cache documentation provides no third-party resolver contract. Derive requests from repository evidence offline and let Mise attempt installation in the container. Revisit catalog lookup if finding a substitute for an unavailable candidate becomes a requirement.
 
 ### Prefer the root manifest or consider only root declarations
 
-Either rule reduces prompts caused by nested examples. Root-only evidence can miss projects whose declarations all live in subdirectories. Giving the root extra priority would silently choose its version when an equally ranked nested declaration conflicts. Use the selected scan as the evidence boundary. A developer can narrow it by running Repotainer in the relevant subdirectory. [Whole-scan example](../../version-format-research.md#when-source-priority-cannot-break-a-tie)
+Either rule reduces prompts caused by nested examples. Root-only evidence can miss projects whose declarations all live in subdirectories. Giving the root extra priority would silently choose its version when an equally ranked nested declaration conflicts. Use the selected scan as the evidence boundary. A developer can narrow it by running Repotainer in the relevant subdirectory.
 
 ### Stop generation when an unattended conflict cannot be resolved
 
-Exiting before writing avoids generating a request that may violate a declared requirement. It also prevents unattended callers from receiving a scaffold they can inspect or edit. Report the conflict and use `latest` for the affected tool so unattended generation can proceed. The warning explains why the result is a fallback. [Conflict discussion](../../version-format-research.md#when-source-priority-cannot-break-a-tie)
+Exiting before writing avoids generating a request that may violate a declared requirement. It also prevents unattended callers from receiving a scaffold they can inspect or edit. Report the conflict and use `latest` for the affected tool so unattended generation can proceed. The warning explains why the result is a fallback.
 
 ## Detailed implementation plan
 
