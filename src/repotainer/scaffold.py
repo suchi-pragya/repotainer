@@ -20,6 +20,7 @@ _MISE = Path("mise.toml")
 _CONTAINER_FILES = (_DOCKERFILE, _SETUP, _CONFIG)
 
 type _FileIdentity = tuple[int, int]
+type _ScaffoldEntries = tuple[tuple[Path, bytes], ...]
 type ToolRequests = tuple[tuple[str, str], ...]
 
 
@@ -60,7 +61,13 @@ class ScaffoldDestinations:
 @dataclass(frozen=True, slots=True)
 class ScaffoldPlan:
     destinations: ScaffoldDestinations
-    contents: tuple[tuple[Path, bytes], ...]
+    contents: _ScaffoldEntries
+
+    def replacement_group(self, *, is_mise: bool) -> tuple[_ScaffoldEntries, bool]:
+        """Return the group's proposals and whether it requires approval."""
+        paths = (_MISE,) if is_mise else _CONTAINER_FILES
+        entries = tuple(entry for entry in self.contents if entry[0] in paths)
+        return entries, not self.destinations.existing.isdisjoint(paths)
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,17 +150,23 @@ def plan_scaffold(destinations: ScaffoldDestinations, tool_requests: ToolRequest
     return ScaffoldPlan(destinations, tuple(payloads))
 
 
+def select_scaffold_files(plan: ScaffoldPlan, *, replace_devcontainer: bool, replace_mise: bool) -> _ScaffoldEntries:
+    """Select the groups ready to write while keeping the original plan order."""
+    selected = set()
+    for is_mise, approved in ((False, replace_devcontainer), (True, replace_mise)):
+        group, requires_approval = plan.replacement_group(is_mise=is_mise)
+        if approved or not requires_approval:
+            selected.update(path for path, _ in group)
+    return tuple(entry for entry in plan.contents if entry[0] in selected)
+
+
 def write_scaffold(
     plan: ScaffoldPlan, *, replace_devcontainer: bool = False, replace_mise: bool = False
 ) -> ScaffoldWrites:
     """Apply both approved groups, with rollback across the run on a write error."""
     root = plan.destinations.root
     existing = plan.destinations.existing
-    write_container = replace_devcontainer or not existing.intersection(_CONTAINER_FILES)
-    write_mise = replace_mise or _MISE not in existing
-    writes = tuple(
-        (path, content) for path, content in plan.contents if (write_mise if path == _MISE else write_container)
-    )
+    writes = select_scaffold_files(plan, replace_devcontainer=replace_devcontainer, replace_mise=replace_mise)
     replacements = tuple(path for path, _ in writes if path in existing)
     backup = _back_up(root, replacements) if replacements else None
 
@@ -163,7 +176,7 @@ def write_scaffold(
     replaced: list[Path] = []
     path = directory
     try:
-        if write_container and directory_identity is None:
+        if directory_identity is None and any(path in _CONTAINER_FILES for path, _ in writes):
             directory.mkdir()
             created[directory] = None
             metadata = directory.lstat()

@@ -1,12 +1,14 @@
 # Repository inspection
 
-- Updated: 2026-11-24
+- Updated: 2026-12-01
 - Author: Suchi Pragya
-- Status: Current source contract. [Repository inventory](repository-inventory.md), [CLI evidence output](cli-evidence-output.md), [Dev container scaffold generation](devcontainer-scaffold.md), and [Tool version resolution](tool-version-resolution.md) own their feature decisions and verification evidence.
+- Status: Current source contract. [Repository inventory](repository-inventory.md), [CLI evidence output](cli-evidence-output.md), [Dev container scaffold generation](devcontainer-scaffold.md), [Tool version resolution](tool-version-resolution.md), and [CLI dry run](cli-dry-run.md) own their feature decisions and verification evidence.
 
 ## Behavior and architecture
 
 `repotainer [PATH]` resolves a directory, reports whether it contains a `.git` directory, scans its contents, and passes the completed inventory to the detector with `BUILTIN_RULES`. After printing evidence, the command recommends Python and uv requests, inspects the root scaffold destinations, and collects any version choices and separate replacement approvals before writing. The installed entry point is `repotainer.cli:main`. The Typer app registers `repotainer.commands.main.run` as its sole command. Omitting `PATH` uses the working directory. `--help` displays generated usage. [CLI entry point](../../src/repotainer/cli.py) · [Command handler](../../src/repotainer/commands/main.py) · [Version and replacement policy](tool-version-resolution.md#technical-plan)
+
+`repotainer --dry-run [PATH]` follows the same workflow through version choices and replacement approvals. It uses the same file selection and prints the full proposed contents and action for each scaffold path before returning without calling the writer. [Dry-run decisions and output](cli-dry-run.md#technical-plan)
 
 | Interface | Contract |
 | --- | --- |
@@ -17,14 +19,15 @@
 | `detect(inventory, BUILTIN_RULES) -> DetectionResult` | Evaluates the built-in rules against the completed inventory and returns evidence and declaration read diagnostics. [Detector contract](repository-evidence-detection.md#detection-input-and-output) |
 | `resolve_tool(tool: ToolEvidence) -> VersionResolution` | Derives a Mise request or returns a version conflict with evidence and menu candidates. [Resolver](../../src/repotainer/version_resolution.py) |
 | `inspect_scaffold(root)` and `plan_scaffold(destinations, tool_requests)` | Read root destination state and prepare proposed payloads. Invalid destination types and invalid requests fail before writes. [Scaffold writer](../../src/repotainer/scaffold.py) |
+| `select_scaffold_files(plan, *, replace_devcontainer, replace_mise)` | Returns the selected `(path, bytes)` proposals in plan order. The preview and writer use the same selection and approval rules. [Dry-run selection](cli-dry-run.md#share-the-decisions-and-proposed-contents) |
 | `write_scaffold(plan, *, replace_devcontainer=False, replace_mise=False)` | Applies the approved write set and returns created and replaced paths and any backup left after cleanup. [Scaffold writer](../../src/repotainer/scaffold.py) |
 
 ## Invariants and side effects
 
 - The scanner only descends into eligible directories beneath the resolved root. The walk skips observed symlinks and assumes entries stay in place between classification and access. Inventory records filesystem observations made during the walk.
 - During inventory, the scanner opens applicable `.gitignore` files and reads metadata. Detection may then open matched declarations. The scaffold preview can read the existing root Mise tool table. Scaffold creation and approved replacements write files, including temporary backups where needed. The CLI performs the work on the host without subprocesses, network operations, or container setup.
-- The CLI prints the `.git` directory message, inventory counts, and the Python representation of `DetectionResult` to stdout in that order. Recommendations, prompts, and warnings go to stderr. A completed detector result with declaration diagnostics still reaches the scaffold flow. On success, stdout reports what happened to the scaffold and the command exits with status `0`.
-- Declining a large scan exits with status `1`. Invalid paths, scan failures, and unavailable or interrupted scan confirmation exit with status `2` before detection. Unexpected detector exceptions propagate before the inventory report. A version or replacement prompt interrupted by EOF or Ctrl+C exits with status `2` before backup or writes. Declined replacement groups are preserved. Blocked destinations and write failures exit with status `2`. The writer creates new files exclusively and attempts to roll back changes after a handled write failure. [Write boundary and recovery](devcontainer-scaffold.md#destination-checks-and-writes)
+- The CLI prints the `.git` directory message, inventory counts, and the Python representation of `DetectionResult` to stdout in that order. Recommendations, prompts, and warnings go to stderr. A completed detector result with declaration diagnostics still reaches the scaffold flow. On success, stdout reports what happened to the scaffold or appends the four dry-run proposals, and the command exits with status `0`. Version and replacement prompts require terminals on stdin and stderr. Redirecting stdout alone preserves those prompts.
+- Declining a large scan exits with status `1`. Invalid paths, scan failures, and unavailable or interrupted scan confirmation exit with status `2` before detection. Unexpected detector exceptions propagate before the inventory report. A version or replacement prompt interrupted by EOF or Ctrl+C exits with status `2` before backup or writes. Declined replacement groups are preserved. Blocked destinations, scaffold preparation errors, and write failures exit with status `2`. The writer creates new files exclusively and attempts to roll back changes after a handled write failure. [Write boundary and recovery](devcontainer-scaffold.md#destination-checks-and-writes)
 
 ## Previous command
 

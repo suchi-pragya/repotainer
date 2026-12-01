@@ -1,3 +1,4 @@
+import re
 import tempfile
 import tomllib
 import unittest
@@ -5,7 +6,7 @@ from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from repotainer.cli import app
 from repotainer.detection import BUILTIN_RULES, detect
@@ -20,6 +21,85 @@ class RepositoryTests(unittest.TestCase):
         self.runner = CliRunner()
         temporary_directory = self.enterContext(tempfile.TemporaryDirectory())
         self.root = Path(temporary_directory).resolve()
+
+    def _project_tree(self, root: Path) -> dict[Path, tuple[str, bytes]]:
+        return {
+            path.relative_to(root): ("file", path.read_bytes()) if path.is_file() else ("directory", b"")
+            for path in root.rglob("*")
+        }
+
+    def _invoke_dry_run(self, root: Path, *, answers: str = "", explicit_path: bool = True) -> Result:
+        before = self._project_tree(root)
+        args = ["--dry-run", str(root)] if explicit_path else ["--dry-run"]
+        with patch("repotainer.commands.main.write_scaffold") as writer:
+            result = self.runner.invoke(app, args, input=answers)
+        writer.assert_not_called()
+        self.assertEqual(self._project_tree(root), before)
+        return result
+
+    def _preview_files(self, result: Result) -> dict[Path, tuple[str, bytes]]:
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertTrue(result.stdout_bytes.endswith(b"Dry run complete. No files written.\n"), result.output)
+        blocks = re.findall(
+            rb"^(Would create|Would replace|Skipped|Approval unavailable) ([^\n]+)\n"
+            rb"--- Begin proposed contents ---\n(.*?)\n--- End proposed contents ---\n",
+            result.stdout_bytes,
+            re.MULTILINE | re.DOTALL,
+        )
+        self.assertEqual(len(blocks), 4, result.output)
+        proposals = {Path(path.decode()): (outcome.decode(), content) for outcome, path, content in blocks}
+        self.assertEqual(len(proposals), 4, result.output)
+        return proposals
+
+    def _assert_generation_matches_preview(
+        self, root: Path, proposals: dict[Path, tuple[str, bytes]], *, answers: str = ""
+    ) -> Result:
+        before = self._project_tree(root)
+        result = self.runner.invoke(app, [str(root)], input=answers)
+        self.assertEqual(result.exit_code, 0, result.output)
+        after = self._project_tree(root)
+        for path, (outcome, content) in proposals.items():
+            if outcome in {"Would create", "Would replace"}:
+                self.assertEqual(path in before, outcome == "Would replace", path)
+                self.assertEqual(after.get(path), ("file", content), path)
+            else:
+                self.assertEqual(after.get(path), before.get(path), path)
+        return result
+
+    def test_dry_run_previews_fresh_project_for_explicit_and_default_path(self) -> None:
+        (self.root / ".python-version").write_bytes(b"3.13.7\n")
+        (self.root / "pyproject.toml").write_bytes(b'[project]\nrequires-python = ">=3.13,<3.14"\n')
+        (self.root / "uv.lock").touch()
+
+        result = self._invoke_dry_run(self.root)
+        proposals = self._preview_files(result)
+        self.assertEqual(
+            [path.as_posix() for path in proposals],
+            [".devcontainer/Dockerfile", ".devcontainer/setup.sh", "mise.toml", ".devcontainer/devcontainer.json"],
+        )
+        self.assertTrue(all(outcome == "Would create" for outcome, _ in proposals.values()))
+        self.assertEqual(proposals[Path("mise.toml")][1], b'[tools]\npython = "3.13.7"\nuv = "latest"\n')
+        self.assertIn(f"Scan root: {self.root}", result.stdout)
+        self.assertIn("DetectionResult", result.stdout)
+        self.assertIn('Recommended Mise request: python = "3.13.7"', result.stderr)
+        with chdir(self.root):
+            default = self._invoke_dry_run(self.root, explicit_path=False)
+        self.assertEqual(default.stdout_bytes, result.stdout_bytes)
+        self.assertIn("--dry-run", self.runner.invoke(app, ["--help"]).stdout)
+        self._assert_generation_matches_preview(self.root, proposals)
+
+    def test_dry_run_preserves_payload_whitespace_and_newlines(self) -> None:
+        templates = self.root / "resources" / "scaffold_templates"
+        templates.mkdir(parents=True)
+        (templates / "Dockerfile").write_bytes(b"FROM scratch\r\n\r\n  # indented\n")
+        (templates / "setup.sh").write_bytes(b"#!/bin/bash\n\necho setup  ")
+        (templates / "devcontainer.json").write_bytes(b"{}\n")
+        project = self.root / "project"
+        project.mkdir()
+
+        with patch("repotainer.scaffold.files", return_value=templates.parent):
+            proposals = self._preview_files(self._invoke_dry_run(project))
+            self._assert_generation_matches_preview(project, proposals)
 
     def test_default_directory_and_help(self) -> None:
         with chdir(self.root):
@@ -228,6 +308,10 @@ class RepositoryTests(unittest.TestCase):
                 patch("repotainer.commands.main.typer.prompt", side_effect=interruption),
                 patch("repotainer.commands.main.write_scaffold") as writer,
             ):
+                preview = self._invoke_dry_run(self.root)
+                self.assertEqual(preview.exit_code, 2, preview.output)
+                self.assertIn("Scaffold selection cancelled", preview.stderr)
+                self.assertNotIn("--- Begin proposed contents ---", preview.stdout)
                 result = self.runner.invoke(app, [str(self.root)])
                 self.assertEqual(result.exit_code, 2, result.output)
                 self.assertIn("Scaffold selection cancelled", result.stderr)
@@ -358,6 +442,16 @@ class RepositoryTests(unittest.TestCase):
                 for file_index in range(1_002):
                     (target / str(file_index)).touch()
                 inventory = scan_inventory(target, lambda *_: True)
+                preview = self._invoke_dry_run(target, answers=answer)
+                self.assertEqual(preview.exit_code, status, preview.output)
+                self.assertEqual(preview.stderr.count("Continue?"), 1)
+                if status == 0:
+                    self.assertIn("Files: 1002", preview.stdout)
+                    self._preview_files(preview)
+                else:
+                    self.assertNotIn("--- Begin proposed contents ---", preview.stdout)
+                    self.assertIn("Inventory cancelled" if status == 1 else "input unavailable", preview.stderr)
+                detector.reset_mock()
                 result = self.runner.invoke(app, [str(target)], input=answer)
                 self.assertEqual(result.exit_code, status, result.output)
                 self.assertEqual(result.output.count("Continue?"), 1)
@@ -416,6 +510,10 @@ class RepositoryTests(unittest.TestCase):
         (self.root / "uv.lock").touch()
         (self.root / ".devcontainer").write_bytes(b"blocked")
 
+        preview = self._invoke_dry_run(self.root)
+        self.assertEqual(preview.exit_code, 2, preview.output)
+        self.assertIn("  .devcontainer", preview.stderr)
+        self.assertNotIn("--- Begin proposed contents ---", preview.stdout)
         result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 2, result.output)
@@ -438,9 +536,29 @@ class RepositoryTests(unittest.TestCase):
                 (root / ".python-version").write_bytes(b"3.13.7\n")
                 (root / "mise.toml").write_bytes(b'[tools]\npython = "3.12"\n')
 
-                result = self.runner.invoke(app, [str(root)], input=f"{devcontainer}\n{mise}\n")
+                answers = f"{devcontainer}\n{mise}\n"
+                preview = self._invoke_dry_run(root, answers=answers)
+                proposals = self._preview_files(preview)
+                self.assertLess(
+                    preview.output.index("Replace existing Dev Container"),
+                    preview.output.index("Replace existing Mise"),
+                )
+                self.assertLess(
+                    preview.output.index("Replace existing Mise"), preview.output.index("--- Begin proposed")
+                )
+                self.assertEqual(
+                    {path.as_posix(): outcome for path, (outcome, _) in proposals.items()},
+                    {
+                        ".devcontainer/Dockerfile": "Would create" if devcontainer == "y" else "Skipped",
+                        ".devcontainer/setup.sh": "Would create" if devcontainer == "y" else "Skipped",
+                        ".devcontainer/devcontainer.json": "Would replace" if devcontainer == "y" else "Skipped",
+                        "mise.toml": "Would replace" if mise == "y" else "Skipped",
+                    },
+                )
+                self.assertEqual(proposals[Path("mise.toml")][1], b'[tools]\npython = "3.13.7"\n')
+                result = self._assert_generation_matches_preview(root, proposals, answers=answers)
 
-                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertNotRegex(preview.stdout, r"(?m)^ [yn]$")
                 self.assertIn('Recommended Mise request: python = "3.13.7"', result.stderr)
                 self.assertIn("Current Mise request: 'python' = \"3.12\"", result.stderr)
                 self.assertLess(
@@ -462,6 +580,40 @@ class RepositoryTests(unittest.TestCase):
                 )
                 self.assertEqual(config.read_bytes() == b'{"name": "existing"}\n', devcontainer == "n")
                 self.assertEqual((config.parent / "setup.sh").exists(), devcontainer == "y")
+
+    def test_dry_run_resolves_version_conflicts_with_and_without_a_terminal(self) -> None:
+        for interactive in (True, False):
+            with (
+                self.subTest(interactive=interactive),
+                patch("repotainer.commands.main._can_prompt", return_value=interactive),
+            ):
+                project = self.root / str(interactive)
+                self.write_manifest_conflict(project)
+                (project / "mise.toml").write_bytes(b"[tools]\n")
+                answers = "1\ny\n" if interactive else ""
+                preview = self._invoke_dry_run(project, answers=answers)
+                proposals = self._preview_files(preview)
+                if interactive:
+                    self.assertIn("1. 3.12 from examples/legacy/pyproject.toml", preview.stderr)
+                    self.assertIn("2. 3.13 from pyproject.toml", preview.stderr)
+                    self.assertIn('Selected Mise request: python = "3.12"', preview.stderr)
+                    self.assertEqual(proposals[Path("mise.toml")], ("Would replace", b'[tools]\npython = "3.12"\n'))
+                else:
+                    self.assertIn('using "latest" (unattended run)', preview.stderr)
+                    self.assertNotIn("Replace existing", preview.stderr)
+                    self.assertNotIn("Skipped", preview.stdout)
+                    self.assertEqual(
+                        proposals[Path("mise.toml")], ("Approval unavailable", b'[tools]\npython = "latest"\n')
+                    )
+                self._assert_generation_matches_preview(project, proposals, answers=answers)
+
+    def test_dry_run_reports_template_read_failure(self) -> None:
+        with patch("repotainer.scaffold.files", return_value=self.root / "missing-resources"):
+            result = self._invoke_dry_run(self.root)
+
+        self.assertEqual(result.exit_code, 2, result.output)
+        self.assertIn("Scaffold generation failed at bundled template Dockerfile", result.stderr)
+        self.assertNotIn("--- Begin proposed contents ---", result.stdout)
 
     def test_unattended_run_preserves_both_groups_and_reports_recommendation(self) -> None:
         config = self.root / ".devcontainer" / "devcontainer.json"
@@ -487,6 +639,10 @@ class RepositoryTests(unittest.TestCase):
             patch("repotainer.commands.main._can_prompt", return_value=True),
             patch("repotainer.commands.main.write_scaffold") as writer,
         ):
+            preview = self._invoke_dry_run(self.root, answers="y\n")
+            self.assertEqual(preview.exit_code, 2, preview.output)
+            self.assertIn("Scaffold selection cancelled", preview.stderr)
+            self.assertNotIn("--- Begin proposed contents ---", preview.stdout)
             result = self.runner.invoke(app, [str(self.root)], input="y\n")
         self.assertEqual(result.exit_code, 2, result.output)
         self.assertIn("Scaffold selection cancelled", result.stderr)

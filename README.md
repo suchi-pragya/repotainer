@@ -8,6 +8,8 @@ Repotainer inventories a project, reports evidence of Python, uv, and Poetry wor
 
 Run `repotainer` to scan and scaffold the current directory, or `repotainer ./my-project` to use another directory. From a development checkout, use `uv run repotainer` with the same arguments.
 
+Run `repotainer --dry-run ./my-project` to rehearse generation without changing files or creating backups. It uses the same version and replacement prompts and shows the full proposed contents of all four scaffold files. The report marks explicitly declined proposals `Skipped` and identifies groups that require approval when no terminal is available. Omit the path to preview the current directory. [Dry-run design](docs/designs/cli-dry-run.md)
+
 After the inventory counts, the command prints the full detection result, including source paths, declaration values, and any read diagnostics. This temporary terminal output is intended for checking what the detection rules find. [CLI evidence output](docs/designs/cli-evidence-output.md)
 
 The command recommends Python and uv requests using evidence from the entire selected scan. It keeps a compatible exact Python pin or uses the project's supported ranges to select a version. If Python declarations conflict, `project.requires-python` has priority over `.python-version`. Unresolved ties offer a numbered choice in a terminal. Unattended runs warn and use `latest` for those ties. A detected tool without version evidence also uses `latest`. Repotainer generates the requests on the host without a Mise installation or network lookup. [Tool version resolution](docs/designs/tool-version-resolution.md)

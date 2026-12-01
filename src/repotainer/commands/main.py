@@ -1,4 +1,5 @@
 import sys
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from typing import Annotated
 
@@ -15,6 +16,7 @@ from repotainer.scaffold import (
     existing_mise_tools,
     inspect_scaffold,
     plan_scaffold,
+    select_scaffold_files,
     write_scaffold,
 )
 from repotainer.scanning.inventory import scan_inventory
@@ -26,6 +28,9 @@ _MISE = Path("mise.toml")
 
 def run(
     path: Annotated[Path, typer.Argument(help="Directory to inventory and scaffold.")] = Path("."),
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Preview scaffold decisions and contents without writing.")
+    ] = False,
 ) -> None:
     """Inventory a directory, print detected tool evidence, and generate a dev container scaffold."""
     try:
@@ -34,7 +39,9 @@ def run(
             typer.echo(f"Found a .git directory at {context.scan_root}.")
         else:
             typer.echo(f"No .git directory found at {context.scan_root}. Continuing with inventory.")
-        inventory = scan_inventory(context.scan_root, _confirm_large_scan)
+        # Typer sends the last character of a prompt through input(), which writes to stdout.
+        with redirect_stdout(sys.stderr) if dry_run else nullcontext():
+            inventory = scan_inventory(context.scan_root, _confirm_large_scan)
     except typer.Abort as exc:
         typer.echo("Error: Scan confirmation interrupted or input unavailable.", err=True)
         raise typer.Exit(code=2) from exc
@@ -61,12 +68,18 @@ def run(
         _report_existing(destinations)
         interactive = _can_prompt()
         try:
-            requests = _choose_requests(resolutions, interactive=interactive)
-            plan = plan_scaffold(destinations, requests)
-            replace_devcontainer, replace_mise = _approve_replacements(plan, interactive=interactive)
+            with redirect_stdout(sys.stderr) if dry_run else nullcontext():
+                requests = _choose_requests(resolutions, interactive=interactive)
+                plan = plan_scaffold(destinations, requests)
+                replace_devcontainer, replace_mise = _approve_replacements(plan, interactive=interactive)
         except (typer.Abort, EOFError, KeyboardInterrupt) as exc:
             typer.echo("Error: Scaffold selection cancelled.", err=True)
             raise typer.Exit(code=2) from exc
+        if dry_run:
+            _report_dry_run(
+                plan, replace_devcontainer=replace_devcontainer, replace_mise=replace_mise, interactive=interactive
+            )
+            return
         writes = write_scaffold(plan, replace_devcontainer=replace_devcontainer, replace_mise=replace_mise)
     except ScaffoldConflictError as exc:
         typer.echo("Error: Scaffold conflicts. No files created.", err=True)
@@ -188,9 +201,8 @@ def _approve_replacements(plan: ScaffoldPlan, *, interactive: bool) -> tuple[boo
     existing = plan.destinations.existing
     approvals = []
     for label, is_mise in (("Dev Container scaffold", False), ("Mise configuration", True)):
-        group = tuple((path, content) for path, content in plan.contents if (path == _MISE) == is_mise)
-        has_existing = any(path in existing for path, _ in group)
-        if not interactive or not has_existing:
+        group, requires_approval = plan.replacement_group(is_mise=is_mise)
+        if not interactive or not requires_approval:
             approvals.append(False)
             continue
         typer.echo(f"Proposed {label} changes:", err=True)
@@ -201,6 +213,21 @@ def _approve_replacements(plan: ScaffoldPlan, *, interactive: bool) -> tuple[boo
                 typer.echo(f"    {line}", err=True)
         approvals.append(typer.confirm(f"Replace existing {label}?", default=False, err=True))
     return approvals[0], approvals[1]
+
+
+def _report_dry_run(plan: ScaffoldPlan, *, replace_devcontainer: bool, replace_mise: bool, interactive: bool) -> None:
+    selected = {
+        path
+        for path, _ in select_scaffold_files(plan, replace_devcontainer=replace_devcontainer, replace_mise=replace_mise)
+    }
+    withheld = "Skipped" if interactive else "Approval unavailable"
+    for path, content in plan.contents:
+        outcome = withheld
+        if path in selected:
+            outcome = "Would replace" if path in plan.destinations.existing else "Would create"
+        header = f"{outcome} {_display_path(path)}\n--- Begin proposed contents ---\n".encode()
+        typer.echo(header + content + b"\n--- End proposed contents ---")
+    typer.echo(b"Dry run complete. No files written.")
 
 
 def _confirm_large_scan(path: Path, threshold: int) -> bool:
