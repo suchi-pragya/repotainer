@@ -49,7 +49,7 @@ Add `--dry-run` to the existing root command. With the same directory state, ter
 
 ```text
 Scan and detect → Resolve versions → Check destinations → Collect version choices
-  → Render the four proposals → Collect approvals → Select files
+  → Prepare the four proposals → Collect approvals → Select files
       ├─ --dry-run → Print all proposals with their outcomes
       └─ normal run → Write the selected proposals
 ```
@@ -60,7 +60,7 @@ The shared selector takes the plan and the existing `replace_devcontainer` and `
 
 ### Report each outcome
 
-Keep the scan root, inventory counts, and detector evidence, including declaration diagnostics, on stdout. Append the four preview blocks after planning and any required prompts. The proposed `mise.toml` shows the final tool requests. Stderr carries the existing recommendations, warnings, and prompts, including the version-selection acknowledgement and the reason for a version fallback.
+Keep the scan root, inventory counts, and detector evidence, including declaration diagnostics, on stdout. After planning and approvals, render the four proposed files using the same file presentation as the interactive Preview. When stdout is redirected, append the four plain proposal blocks for byte-exact capture. The proposed `mise.toml` shows the final tool requests. Stderr carries recommendations, warnings, prompts, and any complete group preview requested during approval. Preview leaves the question unanswered and uses the same planned content as the final report. [CLI wizard](cli-wizard.md#reports-and-decisions)
 
 Version and replacement prompts require both stdin and stderr to be terminals. Redirecting stdout alone allows those prompts to continue. The large-scan confirmation follows its existing input rules. [Current CLI output and exit behavior](repository-inspection.md#invariants-and-side-effects)
 
@@ -104,7 +104,7 @@ Running the normal command on temporary fixtures exercises the real prompts and 
 
 ### Preview block format
 
-Print `<outcome> <relative path>` on the header line, followed by `--- Begin proposed contents ---` on its own line. Print the planned UTF-8 payload as-is, then append exactly one framing newline before the `--- End proposed contents ---` line. Both delimiter lines are reserved for the report. The framing newline is present whether or not the payload ends with a newline. Use the planned payload directly so its indentation, blank lines, and final newline are visible in the block. End a successful preview with `Dry run complete. No files written.`
+In the plain report, print `<outcome> <relative path>` on the header line, followed by `--- Begin proposed contents ---` on its own line. Print the planned UTF-8 payload as-is, then append exactly one framing newline before the `--- End proposed contents ---` line. Both delimiter lines are reserved for the report. The framing newline is present whether or not the payload ends with a newline. Use the planned payload directly so its indentation, blank lines, and final newline are visible in the block. End a successful preview with `Dry run complete. No files written.`
 
 ### Verification plan
 

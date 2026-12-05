@@ -10,7 +10,7 @@ from typer.testing import CliRunner, Result
 
 from repotainer.cli import app
 from repotainer.detection import BUILTIN_RULES, detect
-from repotainer.detection.model import DetectionResult, Diagnostic, Evidence, ToolEvidence
+from repotainer.detection.model import DetectionResult, Evidence, ToolEvidence
 from repotainer.scaffold import ScaffoldWriteError
 from repotainer.scanning.inventory import scan_inventory
 from repotainer.scanning.repository import inspect_repository
@@ -80,7 +80,7 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(all(outcome == "Would create" for outcome, _ in proposals.values()))
         self.assertEqual(proposals[Path("mise.toml")][1], b'[tools]\npython = "3.13.7"\nuv = "latest"\n')
         self.assertIn(f"Scan root: {self.root}", result.stdout)
-        self.assertIn("DetectionResult", result.stdout)
+        self.assertIn("Detected evidence", result.stdout)
         self.assertIn('Recommended Mise request: python = "3.13.7"', result.stderr)
         with chdir(self.root):
             default = self._invoke_dry_run(self.root, explicit_path=False)
@@ -130,38 +130,19 @@ class RepositoryTests(unittest.TestCase):
 
         result = self.runner.invoke(app, [str(self.root)])
 
-        expected = DetectionResult(
-            tools=(
-                ToolEvidence("poetry", (Evidence(("pyproject.toml",), ("tool", "poetry")),)),
-                ToolEvidence(
-                    "python",
-                    (
-                        Evidence((".python-version",), value="3.13"),
-                        Evidence(("pyproject.toml",), ("project", "requires-python"), ">=3.12"),
-                        Evidence(("pyproject.toml",), ("tool", "poetry")),
-                        Evidence(("uv.lock",)),
-                    ),
-                ),
-                ToolEvidence("uv", (Evidence(("uv.lock",)),)),
-            ),
-            diagnostics=(),
-        )
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("Files: 3", result.stdout)
         config = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
         self.assertEqual(config, {"tools": {"python": "3.13", "uv": "latest"}})
-        self.assertEqual(
-            result.stdout.splitlines()[4:],
-            [
-                "Pruned directories: 0",
-                repr(expected),
-                "Created scaffold files:",
-                "  .devcontainer/Dockerfile",
-                "  .devcontainer/setup.sh",
-                "  mise.toml",
-                "  .devcontainer/devcontainer.json",
-            ],
+        self.assertIn(
+            "Detected evidence\npoetry\n  pyproject.toml 'tool.poetry' (present)\n"
+            "python\n  .python-version = '3.13'\n"
+            "  pyproject.toml 'project.requires-python' = '>=3.12'\n"
+            "  pyproject.toml 'tool.poetry' (present)\n  uv.lock (present)\n"
+            "uv\n  uv.lock (present)\n",
+            result.stdout,
         )
+        self.assertLess(result.stdout.index("Files: 3"), result.stdout.index("Detected evidence"))
 
     def test_prints_declaration_diagnostics_alongside_evidence(self) -> None:
         (self.root / "pyproject.toml").write_text("[project\n", encoding="utf-8")
@@ -169,12 +150,8 @@ class RepositoryTests(unittest.TestCase):
 
         result = self.runner.invoke(app, [str(self.root)])
 
-        expected = DetectionResult(
-            tools=(ToolEvidence("python", (Evidence(("uv.lock",)),)), ToolEvidence("uv", (Evidence(("uv.lock",)),))),
-            diagnostics=(Diagnostic(("pyproject.toml",), "toml", "invalid-toml"),),
-        )
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertEqual(result.stdout.splitlines()[5:7], [repr(expected), "Created scaffold files:"])
+        self.assertIn("  pyproject.toml (toml): invalid-toml\nCreated scaffold files:", result.stdout)
         self.assertTrue((self.root / ".devcontainer" / "devcontainer.json").is_file())
         self.assertIn('Recommended Mise request: python = "latest"', result.stderr)
         config = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
@@ -198,7 +175,7 @@ class RepositoryTests(unittest.TestCase):
         result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn("ToolEvidence(tool='poetry'", result.stdout)
+        self.assertIn("\npoetry\n", result.stdout)
         config = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
         self.assertEqual(config, {"tools": {"python": "latest"}})
 
@@ -209,8 +186,8 @@ class RepositoryTests(unittest.TestCase):
         result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn("value='3.12'", result.stdout)
-        self.assertIn("value='>=3.13'", result.stdout)
+        self.assertIn("= '3.12'", result.stdout)
+        self.assertIn("= '>=3.13'", result.stdout)
         config = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
         self.assertEqual(config, {"tools": {"python": "3.13"}})
         self.assertIn("using the highest-priority evidence", result.stderr)
@@ -270,10 +247,11 @@ class RepositoryTests(unittest.TestCase):
                 self.assertEqual(
                     menu,
                     [
-                        "1. 3.12 from examples/legacy/pyproject.toml 'project.requires-python' = '>=3.12,<3.13'",
-                        "2. 3.13 from pyproject.toml 'project.requires-python' = '>=3.13,<3.14'",
+                        "1. 3.12",
+                        "2. 3.13",
                         "3. latest",
-                    ],
+                    ]
+                    * 2,
                 )
                 self.assertIn("Choose a number from 1 to 3.", result.stderr)
                 self.assertNotIn("Choose a python version", result.stdout)
@@ -282,13 +260,10 @@ class RepositoryTests(unittest.TestCase):
         for stdin_tty, stderr_tty in ((True, True), (False, True), (True, False)):
             with (
                 self.subTest(stdin=stdin_tty, stderr=stderr_tty),
-                patch("repotainer.commands.main.sys") as streams,
+                patch("repotainer.commands.main._can_prompt", return_value=stdin_tty and stderr_tty),
             ):
                 root = self.root / f"{stdin_tty}-{stderr_tty}"
                 self.write_manifest_conflict(root)
-                streams.stdin.isatty.return_value = stdin_tty
-                streams.stderr.isatty.return_value = stderr_tty
-                streams.stdout.isatty.return_value = False
                 interactive = stdin_tty and stderr_tty
                 result = self.runner.invoke(app, [str(root)], input="2\n" if interactive else "")
                 self.assertEqual(result.exit_code, 0, result.output)
@@ -305,7 +280,7 @@ class RepositoryTests(unittest.TestCase):
             with (
                 self.subTest(interruption=interruption),
                 patch("repotainer.commands.main._can_prompt", return_value=True),
-                patch("repotainer.commands.main.typer.prompt", side_effect=interruption),
+                patch("repotainer.terminal.Terminal._readline", side_effect=interruption),
                 patch("repotainer.commands.main.write_scaffold") as writer,
             ):
                 preview = self._invoke_dry_run(self.root)
@@ -325,7 +300,7 @@ class RepositoryTests(unittest.TestCase):
         with patch("repotainer.commands.main.detect", return_value=detection):
             result = self.runner.invoke(app, [str(self.root)])
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn(repr(detection), result.stdout)
+        self.assertIn(r"example\npath/.python-version", result.stdout)
         self.assertIn(r"example\npath/.python-version", result.stderr)
         self.assertIn(r"3.13.\x1b", result.stderr)
         self.assertNotIn("\x1b", result.stderr)
@@ -339,8 +314,8 @@ class RepositoryTests(unittest.TestCase):
         self.assertNotEqual(result.exit_code, 0)
         self.assertIs(result.exception, error)
         self.assertIn("No .git directory found", result.stdout)
-        self.assertNotIn("Scan root:", result.stdout)
-        self.assertNotIn("DetectionResult", result.stdout)
+        self.assertNotIn("Files:", result.stdout)
+        self.assertNotIn("Detected evidence", result.stdout)
         self.assertEqual(result.stderr, "")
         self.assertEqual(list(self.root.iterdir()), [])
 
@@ -354,7 +329,7 @@ class RepositoryTests(unittest.TestCase):
         (target / "local.txt").touch()
         result = self.runner.invoke(app, [str(target)])
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertTrue(result.stdout.startswith(f"No .git directory found at {target}."))
+        self.assertTrue(result.stdout.startswith(f"Scan root: {target}\nGenerate · No .git directory found"))
         self.assertIn("Files: 2", result.stdout)
 
     def test_git_directory_is_informational_and_pruned(self) -> None:
@@ -363,10 +338,10 @@ class RepositoryTests(unittest.TestCase):
         (marker / "config").touch()
         result = self.runner.invoke(app, [str(self.root)])
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertTrue(result.stdout.startswith(f"Found a .git directory at {self.root}."))
+        self.assertTrue(result.stdout.startswith(f"Scan root: {self.root}\nGenerate · Found a .git directory"))
         self.assertIn("Files: 0", result.stdout)
         self.assertIn("Pruned directories: 1", result.stdout)
-        self.assertEqual(result.stdout.splitlines()[5:7], [repr(DetectionResult((), ())), "Created scaffold files:"])
+        self.assertIn("No tool evidence found.\nCreated scaffold files:", result.stdout)
 
     def test_git_file_and_symlink_do_not_count_as_local_git(self) -> None:
         marker = self.root / ".git"
@@ -394,7 +369,7 @@ class RepositoryTests(unittest.TestCase):
                 self.assertEqual(result.exit_code, 2, result.output)
                 self.assertIn(str(path), result.stderr)
                 self.assertNotIn("Scan root:", result.stdout)
-                self.assertNotIn("DetectionResult", result.stdout)
+                self.assertNotIn("Detected evidence", result.stdout)
         self.assertFalse((self.root / ".devcontainer").exists())
         self.assertFalse((self.root / "mise.toml").exists())
 
@@ -415,8 +390,8 @@ class RepositoryTests(unittest.TestCase):
         detector.assert_not_called()
         self.assertEqual(result.exit_code, 2, result.output)
         self.assertIn(".gitignore:1:", result.stderr)
-        self.assertNotIn("Scan root:", result.stdout)
-        self.assertNotIn("DetectionResult", result.stdout)
+        self.assertNotIn("Files:", result.stdout)
+        self.assertNotIn("Detected evidence", result.stdout)
         self.assertEqual(list(self.root.iterdir()), [self.root / ".gitignore"])
 
     def test_missing_git_is_distinct_from_metadata_errors(self) -> None:
@@ -461,8 +436,8 @@ class RepositoryTests(unittest.TestCase):
                     self.assertTrue((target / ".devcontainer" / "devcontainer.json").is_file())
                 else:
                     detector.assert_not_called()
-                    self.assertNotIn("Scan root:", result.stdout)
-                    self.assertNotIn("DetectionResult", result.stdout)
+                    self.assertNotIn("Files:", result.stdout)
+                    self.assertNotIn("Detected evidence", result.stdout)
                     message = "Inventory cancelled" if status == 1 else "input unavailable"
                     self.assertIn(message, result.stderr)
                     self.assertFalse((target / ".devcontainer").exists())
@@ -479,7 +454,7 @@ class RepositoryTests(unittest.TestCase):
         result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn("Preserved existing project mise configuration.", result.stdout)
+        self.assertIn("Approval unavailable mise.toml", result.stdout)
         self.assertEqual(mise.read_bytes(), b"[tools]\n")
         self.assertEqual(unrelated.read_bytes(), b"keep me")
         self.assertTrue((unrelated.parent / "devcontainer.json").is_file())
@@ -493,7 +468,7 @@ class RepositoryTests(unittest.TestCase):
         result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 2, result.output)
-        self.assertIn("DetectionResult", result.stdout)
+        self.assertIn("Detected evidence", result.stdout)
         self.assertEqual(
             result.stderr.splitlines(),
             [
@@ -517,11 +492,51 @@ class RepositoryTests(unittest.TestCase):
         result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 2, result.output)
-        self.assertIn("ToolEvidence(tool='uv'", result.stdout)
+        self.assertIn("\nuv\n", result.stdout)
         self.assertIn('Recommended Mise request: uv = "latest"', result.stderr)
         self.assertIn("  .devcontainer", result.stderr)
         self.assertFalse((self.root / "mise.toml").exists())
         self.assertEqual((self.root / ".devcontainer").read_bytes(), b"blocked")
+
+    def test_quit_cancels_version_and_replacement_decisions(self) -> None:
+        self.write_manifest_conflict(self.root)
+        config = self.root / ".devcontainer" / "devcontainer.json"
+        config.parent.mkdir()
+        config.write_bytes(b"{}\n")
+        (self.root / "mise.toml").write_bytes(b'[tools]\npython = "3.11"\n')
+        before = self._project_tree(self.root)
+
+        for answers in ("q\n", "1\np\nQ\n", "1\ny\np\nq\n"):
+            with (
+                self.subTest(answers=answers),
+                patch("repotainer.commands.main._can_prompt", return_value=True),
+                patch("repotainer.commands.main.write_scaffold") as writer,
+            ):
+                result = self.runner.invoke(app, [str(self.root)], input=answers)
+                writer.assert_not_called()
+                self.assertEqual(result.exit_code, 2, result.output)
+                self.assertIn("Wizard cancelled. No files written.", result.stderr)
+                self.assertEqual(self._project_tree(self.root), before)
+
+    def test_preview_repeats_without_recording_approval(self) -> None:
+        config = self.root / ".devcontainer" / "devcontainer.json"
+        config.parent.mkdir()
+        config.write_bytes(b"{}\n")
+        (self.root / "mise.toml").write_bytes(b'[tools]\npython = "3.12"\n')
+        (self.root / ".python-version").write_bytes(b"3.13\n")
+
+        with patch("repotainer.commands.main._can_prompt", return_value=True):
+            result = self._invoke_dry_run(self.root, answers=" Preview \np\n\np\n YES \n")
+
+        proposals = self._preview_files(result)
+        approvals = re.findall(r"(?m)^(?:Approved|Skipped) · .+$", result.stderr)
+        self.assertEqual(approvals, ["Skipped · Dev Container scaffold", "Approved · Mise configuration"])
+        self.assertEqual(result.stderr.count("Replace existing Dev Container"), 3)
+        self.assertEqual(result.stderr.count("Replace existing Mise"), 2)
+        for path, (outcome, content) in proposals.items():
+            self.assertEqual(outcome, "Would replace" if path == Path("mise.toml") else "Skipped")
+            self.assertIn(content.decode(), result.stderr)
+        self.assertEqual(result.stderr.count("--- Begin proposed contents ---"), 7)
 
     def test_replacement_groups_are_approved_independently_after_preview(self) -> None:
         for devcontainer, mise in (("y", "y"), ("n", "y"), ("y", "n"), ("n", "n")):
@@ -562,17 +577,17 @@ class RepositoryTests(unittest.TestCase):
                 self.assertIn('Recommended Mise request: python = "3.13.7"', result.stderr)
                 self.assertIn("Current Mise request: 'python' = \"3.12\"", result.stderr)
                 self.assertLess(
-                    result.output.index("DetectionResult"), result.output.index("Replace existing Dev Container")
+                    result.output.index("Detected evidence"), result.output.index("Replace existing Dev Container")
                 )
                 self.assertLess(
-                    result.stderr.index("Replace entire file .devcontainer/devcontainer.json"),
                     result.stderr.index("Replace existing Dev Container"),
+                    result.stderr.index("Replace entire file · .devcontainer/devcontainer.json"),
                 )
                 self.assertLess(
                     result.stderr.index("Replace existing Dev Container"), result.stderr.index("Replace existing Mise")
                 )
                 self.assertLess(
-                    result.stderr.index("Replace entire file mise.toml"), result.stderr.index("Replace existing Mise")
+                    result.stderr.index("Replace existing Mise"), result.stderr.index("Replace entire file · mise.toml")
                 )
                 self.assertEqual(
                     tomllib.loads((root / "mise.toml").read_text())["tools"]["python"],
@@ -594,8 +609,8 @@ class RepositoryTests(unittest.TestCase):
                 preview = self._invoke_dry_run(project, answers=answers)
                 proposals = self._preview_files(preview)
                 if interactive:
-                    self.assertIn("1. 3.12 from examples/legacy/pyproject.toml", preview.stderr)
-                    self.assertIn("2. 3.13 from pyproject.toml", preview.stderr)
+                    self.assertIn("1. 3.12\n     examples/legacy/pyproject.toml", preview.stderr)
+                    self.assertIn("2. 3.13\n     pyproject.toml", preview.stderr)
                     self.assertIn('Selected Mise request: python = "3.12"', preview.stderr)
                     self.assertEqual(proposals[Path("mise.toml")], ("Would replace", b'[tools]\npython = "3.12"\n'))
                 else:
@@ -659,7 +674,7 @@ class RepositoryTests(unittest.TestCase):
             result = self.runner.invoke(app, [str(self.root)])
 
         self.assertEqual(result.exit_code, 2, result.output)
-        self.assertIn("DetectionResult", result.stdout)
+        self.assertIn("Detected evidence", result.stdout)
         self.assertNotIn("Created scaffold files", result.stdout)
         self.assertIn("setup.sh: disk full", result.stderr)
         self.assertIn("Dockerfile: permission denied", result.stderr)

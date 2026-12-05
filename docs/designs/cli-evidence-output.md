@@ -2,7 +2,7 @@
 
 - Author: Suchi Pragya
 - Status: Author-approved design, EGM review resolved
-- Implementation state: Implemented
+- Implementation state: The original report was implemented. The [CLI wizard](cli-wizard.md#reports-and-decisions) supersedes its temporary Python representation with grouped evidence.
 - Date: 2026-11-21
 
 ## Overview

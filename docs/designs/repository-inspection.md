@@ -1,6 +1,6 @@
 # Repository inspection
 
-- Updated: 2026-12-01
+- Updated: 2026-12-05
 - Author: Suchi Pragya
 - Status: Current source contract. [Repository inventory](repository-inventory.md), [CLI evidence output](cli-evidence-output.md), [Dev container scaffold generation](devcontainer-scaffold.md), [Tool version resolution](tool-version-resolution.md), and [CLI dry run](cli-dry-run.md) own their feature decisions and verification evidence.
 
@@ -26,7 +26,7 @@
 
 - The scanner only descends into eligible directories beneath the resolved root. The walk skips observed symlinks and assumes entries stay in place between classification and access. Inventory records filesystem observations made during the walk.
 - During inventory, the scanner opens applicable `.gitignore` files and reads metadata. Detection may then open matched declarations. The scaffold preview can read the existing root Mise tool table. Scaffold creation and approved replacements write files, including temporary backups where needed. The CLI performs the work on the host without subprocesses, network operations, or container setup.
-- The CLI prints the `.git` directory message, inventory counts, and the Python representation of `DetectionResult` to stdout in that order. Recommendations, prompts, and warnings go to stderr. A completed detector result with declaration diagnostics still reaches the scaffold flow. On success, stdout reports what happened to the scaffold or appends the four dry-run proposals, and the command exits with status `0`. Version and replacement prompts require terminals on stdin and stderr. Redirecting stdout alone preserves those prompts.
+- The CLI prints scan context, inventory counts, and tool-grouped evidence with declaration diagnostics on stdout. Recommendations, prompts, Preview contents, and warnings go to stderr. A supported terminal redraws only the active prompt. When stdout is attached, the wizard defers the detailed evidence report until decisions finish. Other terminals keep a scrolling transcript. A completed detector result with declaration diagnostics still reaches the scaffold flow. On success, stdout reports what happened to the scaffold or appends the four dry-run proposals, and the command exits with status `0`. Version and replacement prompts require terminals on stdin and stderr. Redirecting stdout alone preserves those prompts. [CLI wizard](cli-wizard.md)
 - Declining a large scan exits with status `1`. Invalid paths, scan failures, and unavailable or interrupted scan confirmation exit with status `2` before detection. Unexpected detector exceptions propagate before the inventory report. A version or replacement prompt interrupted by EOF or Ctrl+C exits with status `2` before backup or writes. Declined replacement groups are preserved. Blocked destinations, scaffold preparation errors, and write failures exit with status `2`. The writer creates new files exclusively and attempts to roll back changes after a handled write failure. [Write boundary and recovery](devcontainer-scaffold.md#destination-checks-and-writes)
 
 ## Previous command

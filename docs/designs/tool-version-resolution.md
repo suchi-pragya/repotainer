@@ -135,7 +135,7 @@ The CLI prints the evidence that drove the request and the evidence set aside by
 
 ### Review and approve writes after scanning
 
-Finish the selected scan and prepare a recommendation even when an existing Dev Container or Mise configuration is present. Show the detected declarations, the existing configuration, the proposed requests, and any version conflict. Collect version choices and present the exact replacement paths and changes before requesting approval to replace an existing file. Complete the required decisions before creating or modifying files.
+Finish the selected scan and prepare a recommendation even when an existing Dev Container or Mise configuration is present. Show the detected declarations, the existing configuration, the proposed requests, and any version conflict. Collect version choices, then show the exact replacement paths and actions. Each replacement question offers Preview for complete proposed contents and returns to the same unanswered question. [CLI wizard](cli-wizard.md#reports-and-decisions) Complete the required decisions before creating or modifying files.
 
 Dev Container and Mise replacements have separate approvals. If both are present, ask about Dev Container files first and Mise configuration second. A yes applies only to the group named in that prompt. A no preserves that group and still lets the user decide about the other. An unattended run preserves existing files. For example, a user can accept a recommended Dev Container update and keep their current `mise.toml`.
 
