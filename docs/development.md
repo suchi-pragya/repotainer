@@ -60,6 +60,20 @@ The repository CI workflow invokes Prek across tracked files. It does not explic
 
 Gitleaks is declared as a mise tool but has no configured hook or CI invocation here. Do not describe it as an enforced check. [.editorconfig](../.editorconfig) sets whitespace defaults; for Markdown, keep each prose paragraph on one source line despite its general line-length hint. rumdl disables its line-length rule. Preserve structural line breaks in code, tables, lists, and quotations.
 
+## Publishing a package release
+
+Choose and apply the version bump locally. For a patch release, run:
+
+```bash
+uv version --bump patch --no-sync
+uv export --frozen --output-file=requirements.txt
+uv lock --check
+```
+
+Review the changes to `pyproject.toml`, `uv.lock`, and `requirements.txt`. Commit the release changes and get them onto `main` through the normal repository process.
+
+From the Actions tab, manually run [Publish to PyPI](../.github/workflows/publish.yml) on `main`. The workflow builds the selected revision and uploads the wheel and source distribution using the `UV_PUBLISH_TOKEN` secret. If an upload fails transiently, rerun the same workflow run to retry that revision. If the package needs a source fix, check which files PyPI accepted before choosing the next version.
+
 ## Developing a change
 
 Read the affected design, source, tests, and configuration before editing. Keep `src/repotainer/cli.py` focused on composition, commands in `commands/`, and domain behavior in the appropriate package. Preserve unrelated work and accepted requirements. Resolve material disagreements between documentation and implementation explicitly; observed code alone does not establish intended behavior.
