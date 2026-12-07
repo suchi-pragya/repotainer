@@ -1,42 +1,39 @@
-<div align="center">
-<h1>Repotainer</h1>
-</div>
+# Repotainer
 
-Repotainer inventories a project, reports evidence of Python, uv, and Poetry workflows, and creates a baseline Dev Container setup.
+**From cloned to ready to code.** Repotainer turns an existing project into a reproducible development environment you can review and share.
 
-## Generate a dev container scaffold
+[Visit the Repotainer website](https://repotainer.suchipragya.dev/)
 
-Run `repotainer` to scan and scaffold the current directory, or `repotainer ./my-project` to use another directory. From a development checkout, use `uv run repotainer` with the same arguments.
+## Quick start
 
-Run `repotainer --dry-run ./my-project` to rehearse generation without changing files or creating backups. It uses the same version and replacement prompts and shows all four proposed files. The terminal highlights the code, while redirected stdout keeps the raw proposal blocks. The report marks explicitly declined proposals `Skipped` and identifies groups that require approval when no terminal is available. Omit the path to preview the current directory. [Dry-run design](docs/designs/cli-dry-run.md)
+1. **Run the CLI.** Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this from your project directory:
 
-Repotainer shows a compact scan summary and groups the full evidence by tool. When stdout is attached to an interactive terminal, the full evidence follows the decisions. In the interactive picker, use Up and Down to move and Enter to select. Replacement questions start on Keep existing files. Choose Preview or type `p` and press Enter to view the proposed files and return to the same question. Press `q` or Ctrl+C at any question to quit without writing. Terminals without in-place redraw use typed answers, including `q` followed by Enter. Use `repotainer . > report.txt` to capture the report while keeping prompts available when stdin and stderr are terminals. [CLI wizard](docs/designs/cli-wizard.md)
+   ```bash
+   uvx repotainer
+   ```
 
-The command recommends Python and uv requests using evidence from the entire selected scan. It keeps a compatible exact Python pin or uses the project's supported ranges to select a version. If Python declarations conflict, `project.requires-python` has priority over `.python-version`. Unresolved ties offer a numbered choice in a terminal. Unattended runs warn and use `latest` for those ties. A detected tool without version evidence also uses `latest`. Repotainer generates the requests on the host without a Mise installation or network lookup. [Tool version resolution](docs/designs/tool-version-resolution.md)
+2. **Review the setup.** Choose a version if prompted and approve any files you want to replace. To preview the proposed files without writing them, run:
 
-The command writes `.devcontainer/devcontainer.json`, `.devcontainer/Dockerfile`, `.devcontainer/setup.sh`, and root `mise.toml` at the selected root. The `[tools]` table is empty when neither tool is detected. After scanning, an interactive run previews changes and asks separately before replacing existing Dev Container files or `mise.toml`. Declined groups and existing groups in unattended runs stay intact. The writer backs up approved originals before writing. If a write fails, it attempts to restore the originals, remove files it created, and report any backup needed for manual recovery. [Scaffold writes and recovery](docs/designs/tool-version-resolution.md#back-up-and-restore-approved-replacements)
+   ```bash
+   uvx repotainer --dry-run
+   ```
 
-Review the generated `mise.toml` before creating the Dev Container. At post-create, the setup script runs `mise install` from the project root. A successful Repotainer run confirms generation. If container setup reports that a requested release is unavailable, edit `mise.toml` to a compatible available version and retry setup.
+3. **Open the project.** Start Docker, open the project in VS Code with the Dev Containers extension installed, and choose **Dev Containers: Reopen in Container** from the Command Palette.
 
-The scan works with or without Git installed. It applies supported `.gitignore` rules within the selected directory, skips symlinks and built-in exclusions such as `.venv` and `node_modules`, and asks before retaining more than 1,000 entries. Run `repotainer --help` for command usage. See [Repository inventory](docs/designs/repository-inventory.md) for the supported ignore syntax and scan boundaries.
+The initial PyPI release (`0.0.1`) only prints a greeting. To try scaffolding from the current source, run `uvx --from git+https://github.com/suchi-pragya/repotainer.git repotainer`.
 
-## Develop Repotainer in its dev container
+Pass a path to work on another directory, for example `uvx repotainer ./my-project`.
 
-Prerequisites: Docker + VS Code with the Dev Containers extension.
+## Supported tools
 
-```bash
-# Clone the template
-git clone https://github.com/suchi-pragya/repotainer.git
+| Tool | What Repotainer detects |
+| --- | --- |
+| Python | Version requirements and pins |
+| uv | `uv.lock` files |
+| Poetry | Poetry configuration in `pyproject.toml` |
 
-# Enter the project folder
-cd repotainer
+Repotainer uses this evidence to recommend Python and uv versions. It creates a `.devcontainer/` directory with a configuration file, Dockerfile, and setup script, plus a root `mise.toml` for the project's tools.
 
-# Open in VS Code
-code .
-```
+## Development
 
-Then run: `Dev Containers: Reopen in Container` from the VS Code Command Palette.
-
-## Documentation
-
-Read [Development](docs/development.md) for setup, tooling, and checks, and the [design index](docs/designs/SITEMAP.md) for feature architecture and decisions. Agents should read [AGENTS.md](AGENTS.md) before working on the project.
+From a development checkout, run `uv sync --locked` and `uv run repotainer --help`. See the [development guide](https://github.com/suchi-pragya/repotainer/blob/main/docs/development.md) and [design index](https://github.com/suchi-pragya/repotainer/blob/main/docs/designs/SITEMAP.md).

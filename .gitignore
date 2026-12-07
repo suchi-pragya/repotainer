@@ -149,6 +149,9 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
+!.env.sample
 .envrc
 .venv
 env/
@@ -215,8 +218,20 @@ __marimo__/
 # Markdown
 .rumdl_cache
 
-# Astro website
-/website/node_modules/
-/website/.astro/
-/website/.pnpm-store/
+# Node dependencies and package manager caches
+node_modules/
+.pnpm-store/
+.npm/
+
+# Node diagnostics and TypeScript cache
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+*.tsbuildinfo
+
+# Astro generated types and Vite cache
+.astro/
+.vite/
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Website source lives under a Python distribution ignore pattern.
 !/website/src/lib/
