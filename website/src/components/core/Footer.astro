@@ -1,0 +1,15 @@
+---
+import { Icon } from "astro-icon/components";
+import { SITE } from "@data/config";
+
+const currentYear = new Date().getFullYear();
+---
+
+<footer class="site-grid-frame" aria-label="Site footer" data-footer-shell>
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-6 py-7 text-sm text-foreground-2 sm:px-10">
+    <p>&copy; {currentYear} <a href={SITE.authorUrl} class="hover:text-accent-1">{SITE.author}</a></p>
+    <a href={SITE.repo} class="flex items-center gap-2 hover:text-accent-1">
+      <Icon name="github" class="size-4" aria-hidden="true" /> Source code
+    </a>
+  </div>
+</footer>

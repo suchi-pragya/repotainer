@@ -1,0 +1,36 @@
+---
+import Section from "@/components/common/Section.astro";
+import HomepageCodeSample from "@/components/homepage/HomepageCodeSample.mdx";
+---
+
+<Section aria-labelledby="hero-title">
+  <div class="mx-auto max-w-5xl px-6 py-18 text-center sm:px-10 sm:py-28">
+    <h1 id="hero-title" class="mx-auto max-w-4xl font-display text-[clamp(3rem,7vw,6.5rem)] leading-none font-medium tracking-[-0.06em] text-balance">
+      From cloned to <span class="text-accent-1">ready to code.</span>
+    </h1>
+
+    <p class="mx-auto mt-6 max-w-lg text-base leading-relaxed text-balance text-foreground-2 sm:text-lg">
+      Turn an existing project into a reproducible development environment you can review and share.
+    </p>
+
+    <div class="mx-auto mt-8 max-w-sm text-left">
+      <div class="prose launcher">
+        <HomepageCodeSample />
+      </div>
+      <p class="text-xs leading-5 text-foreground-2">
+        Scaffolding is in the source today and planned for the next
+        <a href="https://pypi.org/project/repotainer/" class="underline underline-offset-4 hover:text-accent-1">PyPI release</a>.
+      </p>
+    </div>
+  </div>
+</Section>
+
+<style>
+  .launcher :global(.code-block) {
+    margin-block: 0 0.55rem;
+  }
+
+  .launcher :global(pre) {
+    font-size: clamp(1rem, 3vw, 1.25rem);
+  }
+</style>

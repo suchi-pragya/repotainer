@@ -1,0 +1,115 @@
+---
+import Section from "@/components/common/Section.astro";
+import WorkflowPreview from "@/components/homepage/WorkflowPreview.astro";
+---
+
+<Section id="get-started" aria-labelledby="workflow-title" class="scroll-mt-16">
+  <div class="mx-auto max-w-5xl px-6 py-14 sm:px-10 sm:py-20">
+    <h2 id="workflow-title" class="font-display text-4xl font-medium tracking-[-0.04em] sm:text-5xl">
+      Get started
+    </h2>
+
+    <ol class="mt-7 divide-y divide-border border-y border-border">
+      <li class="step">
+        <div>
+          <div class="step-title">
+            <span class="step-number">01</span>
+            <h3>Run the CLI</h3>
+          </div>
+          <p>
+            Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>,
+            then run <code>uvx repotainer</code> from your project directory.
+          </p>
+        </div>
+        <WorkflowPreview stage="scan" label="Highlight the project scan preview" />
+      </li>
+
+      <li class="step">
+        <div>
+          <div class="step-title">
+            <span class="step-number">02</span>
+            <h3>Review the setup</h3>
+          </div>
+          <p>Choose a version if prompted and approve any files you want to replace.</p>
+          <p class="mt-3 text-sm">Preview without writing with <code>uvx repotainer --dry-run</code>.</p>
+        </div>
+        <WorkflowPreview stage="review" label="Highlight the configuration review preview" />
+      </li>
+
+      <li class="step">
+        <div>
+          <div class="step-title">
+            <span class="step-number">03</span>
+            <h3>Open the project</h3>
+          </div>
+          <p>
+            Start Docker. In VS Code with the Dev Containers extension, select
+            <strong>Dev Containers: Reopen in Container</strong>.
+          </p>
+        </div>
+        <WorkflowPreview stage="open" label="Highlight the connected editor preview" />
+      </li>
+    </ol>
+
+    <p class="mt-5 text-sm leading-6 text-foreground-2">
+      Repotainer creates <code class="font-mono text-foreground-0">.devcontainer/</code> and
+      <code class="font-mono text-foreground-0">mise.toml</code> in your project.
+    </p>
+  </div>
+</Section>
+
+<style>
+  .step {
+    display: grid;
+    align-items: center;
+    gap: 1.25rem;
+    padding-block: 1.5rem;
+  }
+
+  .step-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.85rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .step-number {
+    color: var(--accent-1);
+    font: 0.75rem var(--font-mono);
+  }
+
+  h3 {
+    font: 500 1.45rem/1.25 var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  .step p {
+    max-width: 32rem;
+    color: var(--foreground-2);
+    line-height: 1.6;
+  }
+
+  .step :is(code, strong, a) {
+    color: var(--foreground-0);
+  }
+
+  .step code {
+    font: 0.85em var(--font-mono);
+  }
+
+  .step a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .step strong {
+    font-weight: 500;
+  }
+
+  @media (min-width: 48rem) {
+    .step {
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.63fr);
+      gap: 2rem;
+    }
+  }
+</style>

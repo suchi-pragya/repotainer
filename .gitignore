@@ -214,3 +214,9 @@ __marimo__/
 
 # Markdown
 .rumdl_cache
+
+# Astro website
+/website/node_modules/
+/website/.astro/
+/website/.pnpm-store/
+!/website/src/lib/

@@ -1,0 +1,15 @@
+---
+import { SITE } from "@data/config";
+import AnimatedText from "@/components/common/AnimatedText.tsx";
+import { ModeToggle } from "@/components/core/ModeToggle";
+import { withBase } from "@/lib/utils";
+---
+
+<header data-header-shell class="sticky top-0 z-80 border-b border-border bg-background-0/90 backdrop-blur-xl">
+  <div class="site-grid-frame flex min-h-16 items-center justify-between px-5 lg:px-8">
+    <a href={withBase("/")} class="font-mono text-base md:text-lg" aria-label="Repotainer home">
+      <AnimatedText client:load text={SITE.title.toLowerCase()} className="text-accent-1" auto={true} hover={true} />
+    </a>
+    <ModeToggle client:load className="size-10 border-0 hover:bg-transparent hover:text-foreground-0" />
+  </div>
+</header>

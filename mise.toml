@@ -1,5 +1,7 @@
 [tools]
 gitleaks = "latest"
+node = "lts"
+pnpm = "latest"
 prek = "latest"
 ruff = "latest"
 rumdl = "latest"
@@ -27,3 +29,13 @@ description = "Install the local Repotainer CLI for use from any directory"
 [tasks.sync]
 run = "uv sync --upgrade"
 description = "Sync and upgrade packages"
+
+[tasks."website:setup"]
+description = "Install the Astro website dependencies from the lockfile"
+dir = "website"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."website:dev"]
+description = "Start the Astro website development server"
+dir = "website"
+run = "pnpm dev"

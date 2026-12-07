@@ -60,6 +60,19 @@ The repository CI workflow invokes Prek across tracked files. It does not explic
 
 Gitleaks is declared as a mise tool but has no configured hook or CI invocation here. Do not describe it as an enforced check. [.editorconfig](../.editorconfig) sets whitespace defaults; for Markdown, keep each prose paragraph on one source line despite its general line-length hint. rumdl disables its line-length rule. Preserve structural line breaks in code, tables, lists, and quotations.
 
+## Website
+
+The [Astro website](../website/) lives in `website/`. After installing the root mise tools, run these tasks from the repository root:
+
+```bash
+mise run website:setup
+mise run website:dev
+```
+
+Run `pnpm --dir website build` for a production build. To deploy, run [Publish website](../.github/workflows/website.yml) manually on `main`. GitHub Pages uses GitHub Actions as its publishing source. The workflow reads the Pages origin and base path from GitHub and applies them at build time.
+
+When adding a built-in detector, update the landing page’s [supported-tools list](../website/data/config.ts) to reflect the evidence it reads.
+
 ## Publishing a package release
 
 Choose and apply the version bump locally. For a patch release, run:

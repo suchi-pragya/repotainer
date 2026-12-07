@@ -1,0 +1,259 @@
+---
+import { Box, Check, ChevronRight, FileCode2, Folder, Terminal } from "lucide-react";
+
+interface Props {
+  stage: "scan" | "review" | "open";
+  label: string;
+}
+
+const { stage, label } = Astro.props;
+---
+
+<button type="button" class:list={["workflow-preview", stage]} data-workflow-preview aria-label={label} aria-pressed="false">
+  <span class="scene" aria-hidden="true">
+    {
+      stage === "scan" ? (
+        <>
+          <span class="scene-window scan-files">
+            <span class="window-bar"><Folder size={13} /> my-project</span>
+            <span class="file-row"><FileCode2 size={13} /> pyproject.toml</span>
+            <span class="file-row"><FileCode2 size={13} /> README.md</span>
+          </span>
+          <span class="scene-window terminal-window">
+            <span class="window-bar"><Terminal size={13} /> Terminal</span>
+            <span class="terminal-command"><span class="accent">$</span> uvx repotainer</span>
+            <span class="scene-status"><Check size={13} /> Project scanned</span>
+          </span>
+        </>
+      ) : stage === "review" ? (
+        <>
+          <span class="scene-window proposal">
+            <span class="window-bar"><FileCode2 size={13} /> Proposed files</span>
+            <span class="file-row"><Folder size={13} /> .devcontainer/</span>
+            <span class="file-row"><FileCode2 size={13} /> mise.toml</span>
+          </span>
+          <span class="scene-window decision">
+            <span class="decision-title">Existing configuration</span>
+            <span class="decision-option"><ChevronRight size={13} /> Keep existing files</span>
+            <span class="decision-option">Preview changes</span>
+          </span>
+        </>
+      ) : (
+        <>
+          <span class="container-outline"><Box size={16} /></span>
+          <span class="scene-window editor">
+            <span class="window-bar"><FileCode2 size={13} /> my-project</span>
+            <span class="editor-lines"><span></span><span></span><span></span></span>
+            <span class="scene-status"><Check size={13} /> Connected to container</span>
+          </span>
+        </>
+      )
+    }
+  </span>
+</button>
+
+<script>
+  function handlePreviewClick(event: MouseEvent) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const preview = target.closest("[data-workflow-preview]");
+    if (!preview) return;
+    preview.setAttribute("aria-pressed", String(preview.getAttribute("aria-pressed") !== "true"));
+  }
+
+  document.addEventListener("click", handlePreviewClick);
+</script>
+
+<style>
+  .workflow-preview {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--background-1);
+    color: var(--foreground-1);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .workflow-preview:focus-visible {
+    outline: 2px solid var(--accent-1);
+    outline-offset: 3px;
+  }
+
+  .workflow-preview:is(:focus-visible, [aria-pressed="true"]) {
+    border-color: var(--accent-1);
+  }
+
+  .scene {
+    position: relative;
+    display: block;
+    width: min(100%, 20rem);
+    height: 11.5rem;
+    margin-inline: auto;
+    font: 0.69rem/1.45 var(--font-mono);
+  }
+
+  .scene-window,
+  .container-outline {
+    position: absolute;
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--background-3);
+    border-radius: 0.55rem;
+    background: var(--background-0);
+    transform: translate(var(--shift-x, 0), var(--shift-y, 0));
+    transition: transform 240ms ease, border-color 240ms ease;
+  }
+
+  .window-bar,
+  .file-row,
+  .scene-status,
+  .decision-option {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  .window-bar {
+    border-bottom: 1px solid var(--border);
+    background: var(--background-1);
+    padding: 0.48rem 0.62rem;
+  }
+
+  .file-row {
+    padding: 0.35rem 0.62rem;
+  }
+
+  .scan-files {
+    inset: 15% 26% auto 7%;
+  }
+
+  .terminal-window {
+    inset: 40% 7% auto 25%;
+  }
+
+  .terminal-command {
+    display: block;
+    padding: 0.56rem 0.62rem;
+    white-space: nowrap;
+  }
+
+  .accent,
+  .scene-status {
+    color: var(--accent-1);
+  }
+
+  .scene-status {
+    border-top: 1px solid var(--border);
+    padding: 0.44rem 0.62rem;
+    background: color-mix(in srgb, var(--accent-1) 9%, var(--background-0));
+  }
+
+  .proposal {
+    inset: 14% 29% auto 8%;
+    padding-bottom: 0.3rem;
+  }
+
+  .decision {
+    inset: 41% 7% auto 23%;
+    padding: 0.55rem;
+  }
+
+  .decision-title {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--foreground-2);
+  }
+
+  .decision-option {
+    min-height: 1.55rem;
+    padding-inline: 0.35rem;
+  }
+
+  .decision-option + .decision-option {
+    border-radius: 0.28rem;
+  }
+
+  .decision-title + .decision-option {
+    background: color-mix(in srgb, var(--accent-1) 14%, var(--background-0));
+    color: var(--accent-1);
+  }
+
+  .decision-option + .decision-option {
+    padding-left: 1.55rem;
+  }
+
+  .container-outline {
+    inset: 12% 14% 16% 14%;
+    border-style: dashed;
+    border-color: var(--accent-1);
+    background: color-mix(in srgb, var(--accent-1) 7%, var(--background-0));
+    color: var(--accent-1);
+    padding: 0.5rem;
+    box-shadow: none;
+  }
+
+  .editor {
+    inset: 31% 8% auto 24%;
+  }
+
+  .editor-lines {
+    display: grid;
+    gap: 0.38rem;
+    padding: 0.7rem;
+  }
+
+  .editor-lines span {
+    display: block;
+    width: 70%;
+    height: 3px;
+    border-radius: 10px;
+    background: var(--background-3);
+  }
+
+  .editor-lines span:nth-child(2) {
+    width: 47%;
+    margin-left: 0.55rem;
+    background: color-mix(in srgb, var(--accent-1) 58%, var(--background-3));
+  }
+
+  .editor-lines span:nth-child(3) {
+    width: 58%;
+    margin-left: 0.55rem;
+  }
+
+  .workflow-preview:is(:focus-visible, [aria-pressed="true"]) :is(.scan-files, .proposal, .container-outline) {
+    --shift-x: -0.22rem;
+    --shift-y: -0.4rem;
+  }
+
+  .workflow-preview:is(:focus-visible, [aria-pressed="true"]) :is(.terminal-window, .decision, .editor) {
+    --shift-x: 0.22rem;
+    --shift-y: 0.28rem;
+    border-color: var(--accent-1);
+  }
+
+  @media (hover: hover) {
+    .workflow-preview:hover :is(.scan-files, .proposal, .container-outline) {
+      --shift-x: -0.22rem;
+      --shift-y: -0.4rem;
+    }
+
+    .workflow-preview:hover :is(.terminal-window, .decision, .editor) {
+      --shift-x: 0.22rem;
+      --shift-y: 0.28rem;
+      border-color: var(--accent-1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene-window,
+    .container-outline {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>
