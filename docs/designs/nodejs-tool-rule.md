@@ -92,7 +92,7 @@ A named line such as `lts/jod` is the whole `22` line and requests `22`. It can 
 
 Verified on 2026-12-30 in the uncommitted working tree based on `8fe3d697`, using the local project environment on Linux.
 
-- The full suite ran 122 tests, with the Windows junction test skipped on Linux. All others passed. [Node.js tests](../../tests/test_node.py) cover extraction, JSON failures, range membership, request selection, tier conflicts, and the generated `mise.toml` through the normal CLI.
+- The full suite ran 122 tests, with the Windows junction test skipped on Linux. All others passed. [Node.js tests](../../tests/tools/test_node.py) cover extraction, JSON failures, range membership, request selection, tier conflicts, and the generated `mise.toml` through the normal CLI.
 - The range parser was compared with node-semver 7.8.6 on about 80,000 generated ranges, checking validity and membership across 1,521 releases. No range that both accept differed in membership. The remaining differences were 23 unusual forms: prerelease or build suffixes on the right of a hyphen range that has a space after `v` or `=`, text joined to `*`, and a caret on JavaScript's largest safe integer.
 - `mise latest` 2026.12.16 resolved `lts` to `26.15.1`, `22` to `22.24.0`, `22.11` and `22.11.0` to `22.11.0`, and `latest` to `26.15.1`.
 - Dry runs on six sample projects gave the expected requests for `package.json` alone, `>=18`, `^20 || ^22`, a compatible pin, a pin that sets `engines` aside, and an unattended tier 1 conflict.

@@ -22,7 +22,7 @@ Describe how the changes were tested:
 
 - Environment (e.g., Python 3.11, Ubuntu 22.04)
 - Manual tests performed
-- Automated tests added/updated (e.g., `tests/test_feature.py`)
+- Automated tests added/updated (e.g., `tests/tools/test_node.py`)
 
 ## Checklist
 

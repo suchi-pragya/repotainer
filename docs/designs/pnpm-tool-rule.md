@@ -63,7 +63,7 @@ Both rules read `devEngines` and `engines` through [`package_json.py`](../../src
 
 Verified on 2026-12-30 in the uncommitted working tree based on `3ae85cf0`, using the local project environment on Linux.
 
-- The full suite ran 138 tests, with the Windows junction test skipped on Linux. All others passed. [pnpm tests](../../tests/test_pnpm.py) cover extraction, formats, request selection, tier conflicts, and the generated `mise.toml` through the normal CLI.
+- The full suite ran 138 tests, with the Windows junction test skipped on Linux. All others passed. [pnpm tests](../../tests/tools/test_pnpm.py) cover extraction, formats, request selection, tier conflicts, and the generated `mise.toml` through the normal CLI.
 - Dry runs on five projects, including this repository's `website/`, gave the expected requests for a lockfile alone, a pin with a hash, a range, and conflicting `devEngines` and `packageManager` fields.
 - Mise 2026.12.16 installed and ran `pnpm@9.15.0` as `9.15.0` and `pnpm@10` as `10.34.10`.
 - pnpm 12.31.0, run in a project with `packageManager` `pnpm@10.4.1` and `devEngines.packageManager` `11.5.0`, warned that `packageManager` is ignored and switched to 11.5.0.

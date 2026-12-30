@@ -35,4 +35,4 @@ At `fa5f3ac`, `repotainer detect [PATH]` accepted files and selected their paren
 
 ## Verification
 
-[CLI and inspection tests](../../tests/test_repository.py) exercise the main invocation, path and `.git` directory handling, confirmation outcomes, detector output, and scaffold handoff. [Inventory tests](../../tests/test_inventory.py) cover the catalog, scoped exclusions, Git comparisons, and failure handling. [Scaffold tests](../../tests/test_scaffold.py) exercise config discovery, conflicts, and rollback.
+[CLI and inspection tests](../../tests/cli/) exercise the main invocation, path and `.git` directory handling, confirmation outcomes, detector output, and scaffold handoff. [Inventory tests](../../tests/scanning/test_inventory.py) cover the catalog, scoped exclusions, Git comparisons, and failure handling. [Scaffold tests](../../tests/generation/test_scaffold.py) exercise config discovery, conflicts, and rollback.

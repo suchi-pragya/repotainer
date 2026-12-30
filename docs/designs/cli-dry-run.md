@@ -20,7 +20,7 @@ Repotainer already shows evidence, recommends tool versions, and asks for decisi
 - Ask independently for each replacement group. Any existing file in the Dev Container group triggers approval for that group. An existing `mise.toml` triggers its own approval. If the developer declines a group, mark every affected path `Skipped`, including missing files that required the same approval. Reserve `Skipped` for decisions the developer made.
 - Print the full proposed contents of `.devcontainer/devcontainer.json`, `.devcontainer/Dockerfile`, `.devcontainer/setup.sh`, and `mise.toml` in a completed rehearsal, including proposals marked `Skipped`. Label approved actions `Would create` or `Would replace`. Report a blocked destination with the existing error behavior.
 - Complete the preview without creating files, directories, or backups and without modifying existing project files. Use the existing confirmation before retaining entry 1,001. Approval lets the scan continue beyond that threshold. [Current approval and recovery rules](tool-version-resolution.md#review-and-approve-writes-after-scanning) · [Large-scan confirmation](repository-inventory.md#large-scans)
-- Verify the output and project contents with disposable project directories for a fresh scaffold, independent approvals and skips, conflicting versions, and a blocked destination. [Existing CLI test setup](../../tests/test_repository.py)
+- Verify the output and project contents with disposable project directories for a fresh scaffold, independent approvals and skips, conflicting versions, and a blocked destination. [Existing CLI test setup](../../tests/cli/)
 
 ## Non-goals
 
@@ -91,7 +91,7 @@ Running the normal command on temporary fixtures exercises the real prompts and 
 | --- | --- | --- |
 | [src/repotainer/scaffold.py](../../src/repotainer/scaffold.py) | Modify | Add the read-only group lookup and shared selection. Use the selection for directory creation, backups, and writes while preserving order and rollback behavior. |
 | [src/repotainer/commands/main.py](../../src/repotainer/commands/main.py) | Modify | Use the group lookup for replacement prompts. Add `--dry-run` with help text. After handling version selection and replacement approval, render the preview from the plan and shared selection and return before `write_scaffold`. Use terminal availability to distinguish `Skipped` from `Approval unavailable` for withheld entries. |
-| [tests/test_repository.py](../../tests/test_repository.py) | Modify | Extend the temporary-directory CLI tests with the existing `CliRunner` setup and terminal-availability patch. Check stdout, stderr, the writer boundary, and the fixture state. |
+| [tests/cli/](../../tests/cli/) | Modify | Extend the temporary-directory CLI tests with the existing `CliRunner` setup and terminal-availability patch. Check stdout, stderr, the writer boundary, and the fixture state. |
 | [README.md](../../README.md) | Modify | Document the flag, normal prompts, full proposed file contents, and read-only behavior. |
 | [docs/designs/repository-inspection.md](repository-inspection.md) | Modify | Document the CLI branch, output streams, and exit behavior. Link to this design. |
 | `docs/designs/cli-dry-run.md` | Modify | Record the implementation state and checks actually run. |

@@ -215,7 +215,7 @@ These fixtures describe the original milestone. The [built-in rule verification 
 
 ## Implementation verification
 
-Verified the uncommitted implementation on working-tree base `a6db052` with Python 3.14.6 on Linux on 2026-11-21. The [detection package](../../src/repotainer/detection/__init__.py) exports `detect` and the Python, uv, and Poetry registry. The [detection tests](../../tests/test_detection.py) exercise the actual inventory handoff and add Go through a test-only rule.
+Verified the uncommitted implementation on working-tree base `a6db052` with Python 3.14.6 on Linux on 2026-11-21. The [detection package](../../src/repotainer/detection/__init__.py) exports `detect` and the Python, uv, and Poetry registry. The [detection tests](../../tests/detection/) exercise the actual inventory handoff and add Go through a test-only rule.
 
 | Checkpoint | Actual results |
 | --- | --- |

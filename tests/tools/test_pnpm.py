@@ -1,17 +1,9 @@
-import json
-import tempfile
-import tomllib
 import unittest
-from pathlib import Path
 
-from typer.testing import CliRunner
-
-from repotainer.cli import app
-from repotainer.detection import BUILTIN_REGISTRY, BUILTIN_RULES, detect
 from repotainer.detection.model import Evidence, ToolEvidence
 from repotainer.detection.rules.pnpm import validate_request
-from repotainer.scanning.inventory import scan_inventory
-from repotainer.version_resolution import VersionChoice, VersionResolution, resolve_tool
+from repotainer.version_resolution import VersionChoice, VersionResolution
+from tests.support import ProjectTestCase, resolve_builtin
 
 
 def dev_engines(value: str, *directory: str) -> Evidence:
@@ -27,9 +19,7 @@ def engines(value: str, *directory: str) -> Evidence:
 
 
 def resolve(*evidence: Evidence) -> VersionResolution:
-    tool = BUILTIN_REGISTRY.get("pnpm")
-    assert tool is not None and tool.installation is not None
-    return resolve_tool(ToolEvidence("pnpm", evidence), tool.installation)
+    return resolve_builtin(ToolEvidence("pnpm", evidence))
 
 
 class PnpmVersionTests(unittest.TestCase):
@@ -93,26 +83,11 @@ class PnpmVersionTests(unittest.TestCase):
             self.assertFalse(validate_request(value), value)
 
 
-class PnpmProjectTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-
-    def write(self, name: str, content: object) -> None:
-        path = self.root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content if isinstance(content, bytes) else json.dumps(content).encode())
-
-    def evidence(self) -> tuple[Evidence, ...]:
-        inventory = scan_inventory(self.root, lambda *_: False)
-        assert inventory is not None
-        result = detect(inventory, BUILTIN_RULES)
-        self.assertEqual(result.diagnostics, ())
-        return next((tool.evidence for tool in result.tools if tool.tool == "pnpm"), ())
-
+class PnpmProjectTests(ProjectTestCase):
     def test_pnpm_files_are_not_opened(self) -> None:
         for name in ("pnpm-lock.yaml", "pnpm-workspace.yaml"):
             self.write(name, b"\xff")
-        self.assertEqual(self.evidence(), (Evidence(("pnpm-lock.yaml",)), Evidence(("pnpm-workspace.yaml",))))
+        self.assertEqual(self.evidence("pnpm"), (Evidence(("pnpm-lock.yaml",)), Evidence(("pnpm-workspace.yaml",))))
 
     def test_extracts_package_json_fields(self) -> None:
         pnpm = {"name": "pnpm", "version": "^10"}
@@ -138,8 +113,9 @@ class PnpmProjectTests(unittest.TestCase):
             self.write(f"{name}/package.json", manifest)
         for name, manifest in others.items():
             self.write(f"{name}/package.json", manifest)
-        found = {item.path[0]: item.value for item in self.evidence()}
+        found = {item.path[0]: item.value for item in self.evidence("pnpm")}
         self.assertEqual(found, {name: value for name, (_, value) in manifests.items()})
+        self.assertEqual(self.detect().diagnostics, ())
 
     def test_generates_mise_requests(self) -> None:
         cases = (
@@ -155,7 +131,5 @@ class PnpmProjectTests(unittest.TestCase):
             with self.subTest(files=files):
                 for name, content in files.items():
                     self.write(f"{index}/{name}", content)
-                root = self.root / str(index)
-                result = CliRunner().invoke(app, [str(root)])
-                self.assertEqual(result.exit_code, 0, result.output)
-                self.assertEqual(tomllib.loads((root / "mise.toml").read_text(encoding="utf-8"))["tools"], expected)
+                _, tools = self.generate(self.root / str(index))
+                self.assertEqual(tools, expected)

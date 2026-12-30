@@ -29,4 +29,6 @@ These names and values describe hypothetical entries in a temporary project. Mar
 
 For an actual tool, add cases for the formats it claims to support, including meaningful boundary cases for ranges or prereleases. Cover missing or blank values, invalid syntax, recognized unsupported syntax, and read failures separately when relevant. If version evidence is shared, verify that the receiver uses it only to infer presence even when its rule uses the same local source ID. Reverse observation order in conflict fixtures that exercise deterministic choice ordering.
 
+Put the tool's tests in `tests/tools/test_<tool ID>.py`, using the fixtures in `tests/support.py`. `tests/tools/test_contract.py` checks the rules shared by every registered tool and fails if that file is missing. Do not assert which release of a tool is newest.
+
 Run the relevant detector, resolver, and CLI tests, then run the repository's normal behavior and static checks. A parsed tool table proves what Repotainer requested. Installation of that request is a separate verification.

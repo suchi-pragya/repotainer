@@ -1,15 +1,9 @@
 import json
-import tempfile
-import tomllib
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-from typer.testing import CliRunner, Result
-
 from repotainer.cli import app
-from repotainer.detection import BUILTIN_REGISTRY, BUILTIN_RULES, detect
-from repotainer.detection.model import DetectionResult, Diagnostic, Evidence, ParseFailure, ToolEvidence
+from repotainer.detection.model import DetectionResult, Evidence, ParseFailure, ToolEvidence
 from repotainer.detection.rules.node_versions import (
     LTS_FLOOR,
     Constraint,
@@ -18,8 +12,8 @@ from repotainer.detection.rules.node_versions import (
     parse_range,
     validate_request,
 )
-from repotainer.scanning.inventory import scan_inventory
-from repotainer.version_resolution import VersionChoice, VersionResolution, resolve_tool
+from repotainer.version_resolution import VersionChoice, VersionResolution
+from tests.support import ProjectTestCase, resolve_builtin
 
 
 def nvmrc(value: str, *directory: str) -> Evidence:
@@ -39,9 +33,7 @@ def engines(value: str, *directory: str) -> Evidence:
 
 
 def resolve(*evidence: Evidence) -> VersionResolution:
-    tool = BUILTIN_REGISTRY.get("node")
-    assert tool is not None and tool.installation is not None
-    return resolve_tool(ToolEvidence("node", evidence), tool.installation)
+    return resolve_builtin(ToolEvidence("node", evidence))
 
 
 def accepts(constraint: Constraint | ParseFailure, version: str) -> bool:
@@ -124,6 +116,7 @@ class NodeVersionTests(unittest.TestCase):
 
     def test_selects_requests_without_diagnostics(self) -> None:
         floor = ".".join(map(str, LTS_FLOOR))
+        lts = LTS_FLOOR[0]
         cases = (
             # Exact pins and series
             ((engines(">=20"), nvmrc("22.11.0")), "22.11.0"),
@@ -136,17 +129,17 @@ class NodeVersionTests(unittest.TestCase):
             ((engines("*"),), "lts"),
             ((engines("^20.19.0 || >=22.12.0"),), "lts"),
             ((engines(f">={floor}"),), "lts"),
-            ((engines(f">{floor}"),), "26"),
-            ((engines(">=27"),), "27"),
-            ((engines(">=28.2"),), "28"),
-            ((engines("^18 || >=28"),), "18"),
+            ((engines(f">{floor}"),), str(lts)),
+            ((engines(f">={lts + 1}"),), str(lts + 1)),
+            ((engines(f">={lts + 2}.2"),), str(lts + 2)),
+            ((engines(f"^18 || >={lts + 2}"),), "18"),
             # Bounded ranges
             ((engines("^20 || ^22"),), "22"),
             ((engines(">=20 <24"),), "22"),
             ((engines("^21 || ^23"),), "23"),
             ((engines("^20 || ^23"),), "20"),
-            ((engines(">=18 <40"),), "26"),
-            ((engines("^28 || ^30"),), "28"),
+            ((engines(f">=18 <{lts + 14}"),), str(lts)),
+            ((engines(f"^{lts + 2} || ^{lts + 4}"),), str(lts + 2)),
             ((engines("^0.12 || ^5"),), "5"),
             ((engines("^0.12"),), "0.12"),
             ((engines("<1"),), "0"),
@@ -188,9 +181,9 @@ class NodeVersionTests(unittest.TestCase):
             (node_version("20"), engines(">=22"), "20"),
             (runtime("^20"), engines(">=22"), "20"),
             # An alias could move outside each of these ranges.
-            (nvmrc("lts/*"), engines("^26"), "lts"),
-            (nvmrc("lts/*"), engines(">=28"), "lts"),
-            (nvmrc("node"), engines("<=30"), "latest"),
+            (nvmrc("lts/*"), engines(f"^{LTS_FLOOR[0]}"), "lts"),
+            (nvmrc("lts/*"), engines(f">={LTS_FLOOR[0] + 2}"), "lts"),
+            (nvmrc("node"), engines(f"<={LTS_FLOOR[0] + 4}"), "latest"),
         )
         for first, second, expected in cases:
             with self.subTest(first=first, second=second):
@@ -232,57 +225,9 @@ class NodeVersionTests(unittest.TestCase):
             self.assertFalse(validate_request(value), value)
 
 
-class NodeProjectTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-
-    def write(self, name: str, content: object) -> None:
-        path = self.root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if not isinstance(content, bytes):
-            content = (content if isinstance(content, str) else json.dumps(content)).encode()
-        path.write_bytes(content)
-
-    def detect(self) -> DetectionResult:
-        inventory = scan_inventory(self.root, lambda *_: False)
-        assert inventory is not None
-        return detect(inventory, BUILTIN_RULES)
-
+class NodeProjectTests(ProjectTestCase):
     def versions(self) -> dict[str, str | None]:
-        tools = self.detect().tools
-        return {item.path[0]: item.value for tool in tools for item in tool.evidence if item.source is not None}
-
-    def generate(self) -> tuple[Result, dict[str, str]]:
-        result = CliRunner().invoke(app, [str(self.root)])
-        self.assertEqual(result.exit_code, 0, result.output)
-        return result, tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))["tools"]
-
-    def test_json_failures_keep_presence_and_report_once(self) -> None:
-        contents = {
-            "array": b"[]",
-            "null": b"null",
-            "constant": b'{"a": NaN}',
-            "encoding": b"\xff",
-            "large": b" " * (1024 * 1024 + 1),
-            "malformed": b'{"engines": {"node": "22"},}',
-            "nested": b'{"a": ' + b"[" * 200_000 + b"]" * 200_000 + b"}",
-            "digits": b'{"a": ' + b"1" * 5000 + b"}",
-        }
-        for name, content in contents.items():
-            self.write(f"{name}/package.json", content)
-        result = self.detect()
-        paths = [(name, "package.json") for name in sorted(contents)]
-        self.assertEqual(result.tools, (ToolEvidence("node", tuple(map(Evidence, paths))),))
-        reasons = {
-            "array": "expected-object",
-            "null": "expected-object",
-            "encoding": "invalid-utf8",
-            "large": "too-large",
-        }
-        self.assertEqual(
-            result.diagnostics,
-            tuple(Diagnostic(path, "json", reasons.get(path[0], "invalid-json")) for path in paths),
-        )
+        return {item.path[0]: item.value for item in self.evidence("node") if item.source is not None}
 
     def test_package_json_is_opened_and_parsed_once(self) -> None:
         manifest = {"engines": {"node": ">=20"}, "devEngines": {"runtime": {"name": "node", "version": "^22"}}}
@@ -347,13 +292,10 @@ class NodeProjectTests(unittest.TestCase):
         )
         for index, (files, expected) in enumerate(cases):
             with self.subTest(files=files):
-                root = self.root
-                self.root = root / str(index)
                 for name, content in files.items():
-                    self.write(name, content)
-                _, tools = self.generate()
+                    self.write(f"{index}/{name}", content)
+                _, tools = self.generate(self.root / str(index))
                 self.assertEqual(tools, {"node": expected})
-                self.root = root
 
     def test_reports_engines_set_aside_and_previews_an_existing_lts_request(self) -> None:
         self.write("package.json", {"engines": {"node": ">=22"}})
@@ -362,13 +304,13 @@ class NodeProjectTests(unittest.TestCase):
         self.assertEqual(tools, {"node": "20.11.0"})
         self.assertIn("Set aside: package.json 'engines.node' = '>=22'", result.stderr)
         self.write("mise.toml", '[tools]\nnode = "lts"\n')
-        preview = CliRunner().invoke(app, ["--dry-run", str(self.root)])
+        preview = self.runner.invoke(app, ["--dry-run", str(self.root)])
         self.assertIn("Current Mise request: 'node' = \"lts\"", preview.stderr)
 
     def test_unattended_conflict_lists_candidates_and_exits(self) -> None:
         self.write(".nvmrc", "22\n")
         self.write(".node-version", "20\n")
-        result = CliRunner().invoke(app, [str(self.root)])
+        result = self.runner.invoke(app, [str(self.root)])
         self.assertEqual(result.exit_code, 2, result.output)
         self.assertIn("Candidate: 20\n    .node-version = '20'", result.stderr)
         self.assertIn("Candidate: 22\n    .nvmrc = '22'", result.stderr)

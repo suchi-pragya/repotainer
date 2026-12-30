@@ -2,7 +2,7 @@
 name: repotainer-add-tool
 description: Add or extend a built-in tool rule in Repotainer. Use for repository evidence detection, version sources and precedence, and rules that generate Mise requests.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Add a tool to Repotainer
