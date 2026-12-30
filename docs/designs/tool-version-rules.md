@@ -67,7 +67,7 @@ The registry compiles version selectors and extractors into ordinary detection r
 | [uv](../../src/repotainer/detection/rules/uv.py) | `uv.lock` | No version sources | Request `latest`. |
 | [Poetry](../../src/repotainer/detection/rules/poetry.py) | The `tool.poetry` table in `pyproject.toml`, or `poetry.lock` | No version sources | Request `latest`. |
 
-Poetry was detection-only when this design was first implemented. Rajesh approved the lockfile indicator and the `latest` request on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it.
+Poetry was detection-only when this design was first implemented. The lockfile indicator and the `latest` request were approved on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it.
 
 The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md) follows the same pattern.
 
@@ -119,7 +119,7 @@ Preserve a compatible exact pin first. For stable-only evidence, use the existin
 
 ### Read Poetry's Python constraint
 
-Older Poetry projects declare their Python range in `tool.poetry.dependencies.python` instead of `project.requires-python`. Rajesh asked on 2026-12-30 for Repotainer to read it. The Python rule registers it as the version source `poetry-python` in tier 1, because both fields state which versions the project supports. A project can set both. Poetry then requires its own range to lie within `requires-python`, and the existing intersection gives the narrower range. If the two conflict, neither outranks the other and the user must decide. [Poetry's Python setting](https://python-poetry.org/docs/pyproject/#dependencies-and-dependency-groups)
+Older Poetry projects declare their Python range in `tool.poetry.dependencies.python` instead of `project.requires-python`. Support for reading it was requested on 2026-12-30. The Python rule registers it as the version source `poetry-python` in tier 1, because both fields state which versions the project supports. A project can set both. Poetry then requires its own range to lie within `requires-python`, and the existing intersection gives the narrower range. If the two conflict, neither outranks the other and the user must decide. [Poetry's Python setting](https://python-poetry.org/docs/pyproject/#dependencies-and-dependency-groups)
 
 Only a string is read. Poetry's schema defines this field as a string, and Poetry 2.4.3 locks a `{version = "^3.11"}` table as `*`.
 
@@ -135,7 +135,7 @@ Only a string is read. Poetry's schema defines this field as a string, and Poetr
 
 Other comparisons follow the supported `requires-python` subset, including its prerelease rules. `<>` is unsupported because Poetry reads it as equality. A few unusual forms that Poetry accepts are reported as invalid or unsupported, such as `~=3` and `^3.13rc1`.
 
-The request follows the same selection as `requires-python`, so `^3.8` gives `3.8`. Repotainer does not check whether the requested tools work together. The newest Poetry needs Python 3.10 or later, so a project that resolves to an older Python fails when Mise installs Poetry, and the developer chooses compatible versions. Rajesh decided this on 2026-12-30 because compatibility rules between tools and releases could not be kept up to date.
+The request follows the same selection as `requires-python`, so `^3.8` gives `3.8`. Repotainer does not check whether the requested tools work together. The newest Poetry needs Python 3.10 or later, so a project that resolves to an older Python fails when Mise installs Poetry, and the developer chooses compatible versions. This was decided on 2026-12-30 because compatibility rules between tools and releases could not be kept up to date.
 
 ### Bound Python intersection work
 

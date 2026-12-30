@@ -1,7 +1,7 @@
 # pnpm tool rule
 
 - **Date:** 2026-12-30
-- **Status:** Rajesh asked for pnpm support in conversation on 2026-12-30. The details below have not been reviewed separately, and no EGM review was held.
+- **Status:** pnpm support was requested in conversation on 2026-12-30. The details below have not been reviewed separately, and no EGM review was held.
 - **Implementation:** Implemented and [verified locally](#implementation-verification).
 
 ## Overview

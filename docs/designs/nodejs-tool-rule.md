@@ -1,7 +1,7 @@
 # Node.js tool rule
 
 - **Date:** 2026-12-30
-- **Status:** Agreed by Rajesh in conversation on 2026-12-30. No EGM review was held.
+- **Status:** Agreed in conversation on 2026-12-30. No EGM review was held.
 - **Implementation:** Implemented and [verified locally](#implementation-verification).
 
 ## Overview
