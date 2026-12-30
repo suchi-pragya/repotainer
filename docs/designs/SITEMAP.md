@@ -4,6 +4,7 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [Tool version rules and evidence precedence](tool-version-rules.md) | 2026-12-30 | Tool rule registry, version formats, precedence, resolution, Mise requests | Author approved by Suchi Pragya | Implemented and [verified locally](tool-version-rules.md#implementation-verification) |
 | [Repotainer CLI wizard](cli-wizard.md) | 2026-12-05 | Rich rendering, scan and evidence reports, interactive decisions, file previews | Author approved by Suchi Pragya. All ten EGM findings resolved | Implemented and [verified locally](cli-wizard.md#implementation-verification) |
 | [Dry run for the Repotainer CLI](cli-dry-run.md) | 2026-12-01 | CLI prompts, scaffold selection, read-only preview | Author approved. All nine EGM findings resolved | Implemented and [verified locally](cli-dry-run.md#implementation-verification) |
 | [Tool version resolution from repository evidence](tool-version-resolution.md) | 2026-11-24 | Tool version comparison, evidence precedence, generated `mise.toml` | Author-approved design. [All 11 EGM findings resolved](tool-version-resolution.md#review-results-and-resolution) | Implemented and [verified locally](tool-version-resolution.md#implementation-verification) |

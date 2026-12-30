@@ -5,6 +5,8 @@
 - Review status: Author-approved design. All 11 EGM review findings resolved.
 - Implementation state: Implemented and [verified locally](#implementation-verification).
 
+The [tool version rules design](tool-version-rules.md) supersedes this design's fixed allowlist, numeric-only Python version handling, fallback on invalid higher-priority declarations, and unattended fallback when a conflict offers usable choices. This document retains the previous decisions and their verification record.
+
 ## Overview
 
 Repotainer will use version declarations from the selected scan to recommend tool requests for Mise. The resolution policy applies across tools, with Python as the first case because Repotainer already reads `.python-version` and `project.requires-python`. The host derives requests from repository evidence. Before writing files, Repotainer shows its recommendations and collects separate decisions for replacing existing Dev Container and Mise configuration. The Dev Container post-create script runs `mise install` to attempt installation. [Current Mise generation](mise-tool-configuration.md#from-detection-to-configuration)

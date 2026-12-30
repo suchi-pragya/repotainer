@@ -1,34 +1,48 @@
 from collections.abc import Mapping
 
-from repotainer.detection.model import EntryReader, Evidence, EvidenceSharing, Rule, Selector
+from repotainer.detection.model import (
+    EntryReader,
+    Evidence,
+    InstallationPolicy,
+    Selector,
+    ToolDefinition,
+    VersionSource,
+)
+from repotainer.detection.rules.python_versions import PYTHON_VERSIONS, parse_manifest, parse_pin, validate_request
 from repotainer.scanning.inventory import InventoryEntry
 
 
-def _python_runtime(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
-    if entry.relative_path[-1] == ".python-version":
-        content = reader.read_text(entry)
-        if content is None:
-            return ()
-        lines = filter(None, map(str.strip, content.splitlines()))
-        version = next(lines, None)
-        if version is not None and next(lines, None) is None:
-            return (("python", Evidence(entry.relative_path, value=version)),)
-        return ()
+def _version_file(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
+    content = reader.read_text(entry)
+    if content is None:
+        return None
+    lines = filter(None, map(str.strip, content.splitlines()))
+    version = next(lines, None)
+    if version is not None and next(lines, None) is None:
+        return Evidence(entry.relative_path, value=version)
+    return None
 
+
+def _manifest(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
     manifest = reader.read_toml(entry)
-    if manifest is None:
-        return ()
-    project = manifest.get("project")
+    project = manifest.get("project") if manifest is not None else None
     if isinstance(project, Mapping):
         requirement = project.get("requires-python")
         if isinstance(requirement, str) and requirement.strip():
-            return (("python", Evidence(entry.relative_path, ("project", "requires-python"), requirement)),)
-    return ()
+            return Evidence(entry.relative_path, ("project", "requires-python"), requirement)
+    return None
 
 
-PYTHON_RULE = Rule(
-    "python-runtime",
-    (Selector(filename=".python-version"), Selector(filename="pyproject.toml")),
-    _python_runtime,
-    evidence_sharing=EvidenceSharing(receiver="python", sources=("uv", "poetry")),
+PYTHON_TOOL = ToolDefinition(
+    "python",
+    "Python",
+    presence_from=("uv", "poetry"),
+    installation=InstallationPolicy(
+        validate_request,
+        (
+            (VersionSource("requires-python", Selector(filename="pyproject.toml"), _manifest, parse_manifest),),
+            (VersionSource("version-file", Selector(filename=".python-version"), _version_file, parse_pin),),
+        ),
+        PYTHON_VERSIONS,
+    ),
 )

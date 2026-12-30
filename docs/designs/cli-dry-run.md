@@ -39,7 +39,7 @@ A developer runs dry run in a terminal on a project with conflicting Python mani
 
 ### Preview when approval is unavailable
 
-A developer runs the same command without an interactive terminal and the inventory completes. If the Python conflict requires a choice, the CLI reports its usual unattended fallback. All four proposals appear, and any group that needed approval is labeled `Approval unavailable`.
+A developer runs the same command without an interactive terminal and the inventory completes. If a version conflict has usable choices, the CLI reports them on stderr and exits with status `2` before printing a scaffold preview. Otherwise all four proposals appear, and any replacement group that needed approval is labeled `Approval unavailable`. [Current version decision policy](tool-version-rules.md#use-the-same-registry-through-scaffold-generation)
 
 ## Technical plan
 
@@ -118,7 +118,7 @@ Compare the preview's selected paths and contents against a normal run with matc
 | Existing `.devcontainer/devcontainer.json` and `mise.toml`, with missing Dev Container siblings | Run with `yes` for one group and `no` for the other, then reverse the answers in a fresh copy. Verify the two prompts, `Would replace` for approved existing files, `Would create` for approved missing siblings, and `Skipped` with full contents for every declined-group proposal. Compare each outcome with normal generation for the same answers. |
 | Both existing groups declined | Exit with status `0`, show four `Skipped` blocks with full proposed contents, and leave the fixture unchanged. |
 | Incompatible root and nested Python ranges of equal priority | Check that the menu shows both candidates and source paths. Choose a candidate and check that the CLI acknowledges it and prints a `mise.toml` block that matches what the corresponding normal run writes. |
-| Same version conflict with an existing group and no interactive terminal | Check the normal `latest` warning and `Approval unavailable` for the affected group. Check that the final report distinguishes the unavailable approval from an explicit decline. |
+| Same version conflict with an existing group and no interactive terminal | The original verification expected a `latest` warning and `Approval unavailable`. The [current version decision policy](tool-version-rules.md#use-the-same-registry-through-scaffold-generation) reports usable choices and exits with status `2` before the preview. |
 | A regular file at `.devcontainer` | Report that path, exit with status `2`, and omit the completed preview. |
 | Inject a destination metadata or template read failure | Exit with status `2`, report the affected path or template on stderr, and omit the completed preview. |
 | Large-scan confirmation accepted | Finish the inventory and print the completed read-only preview. |

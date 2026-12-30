@@ -89,7 +89,7 @@ Each entry probes a fixed number of keys. The work after lookup depends on the s
 
 ### Handoff to Mise generation
 
-The root command prints the detector's observations and diagnostics, then passes the Python and uv evidence groups to version resolution. The resolver derives requests or returns a conflict for the CLI. The writer receives the resulting requests when it prepares the root `mise.toml`. [Resolver and writer handoff](tool-version-resolution.md#technical-plan)
+The root command prints observations and detection diagnostics, then resolves groups with a registered installation policy. Version observations carry the declaring tool and local source IDs. Only the declaring tool can use the observation as a version constraint, even when the detector shares it with another group. The resolver returns recommendations or choices to the CLI, and the writer uses the same registry to validate the selected Mise requests. [Registry and evidence handoff](tool-version-rules.md#pass-source-identity-from-detection-to-resolution)
 
 ## Alternatives considered
 

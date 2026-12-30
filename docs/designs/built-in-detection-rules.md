@@ -5,6 +5,8 @@
 - Review status: Author-approved design. All eight EGM review findings resolved.
 - Implementation state: Implemented and [verified locally](#implementation-verification).
 
+The [tool version rule registry](tool-version-rules.md#register-detection-and-version-policy-together) now owns the built-in tool definitions. `BUILTIN_RULES` remains the compiled detection view, and callers can still pass their own rules to `detect(inventory, rules)`. Shared version observations retain the declaring tool and source IDs.
+
 ## Overview
 
 Group the built-in rules by tool under `detection/rules/` and keep `BUILTIN_RULES` as the single registry. A tool can collect evidence from several indicators, and the same observation can appear in every tool group it supports. The first use of this mechanism adds uv and Poetry evidence to the Python group. [Current built-in rules](repository-evidence-detection.md#initial-rules)

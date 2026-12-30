@@ -11,6 +11,8 @@ from shutil import copy2
 from unittest.mock import patch
 
 from repotainer import scaffold
+from repotainer.detection import ToolRegistry
+from repotainer.detection.model import InstallationPolicy, ToolDefinition
 from repotainer.scaffold import (
     ScaffoldConflictError,
     ScaffoldPlan,
@@ -140,6 +142,17 @@ class ScaffoldTests(unittest.TestCase):
             write_scaffold(self.plan())
         self.assertEqual(raised.exception.paths, (MISE,))
         self.assertFalse((self.root / CONFIG.parent).exists())
+
+    def test_registered_requests_round_trip_without_changing_toml_structure(self) -> None:
+        name = 'fixture."tool"'
+        request = 'release-"x"\\suffix'
+        registry = ToolRegistry((ToolDefinition(name, "Fixture", installation=InstallationPolicy(lambda _: True)),))
+        destinations = inspect_scaffold(self.root)
+        plan = plan_scaffold(destinations, ((name, request),), registry=registry)
+        self.assertEqual(tomllib.loads(dict(plan.contents)[Path("mise.toml")].decode()), {"tools": {name: request}})
+        for invalid in (request + "\n", request + "\x7f", ""):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                plan_scaffold(destinations, ((name, invalid),), registry=registry)
 
     def test_rejects_invalid_requests_before_writes(self) -> None:
         cases: tuple[ToolRequests, ...] = (

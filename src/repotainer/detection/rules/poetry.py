@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 
-from repotainer.detection.model import EntryReader, Evidence, Rule, Selector
+from repotainer.detection.model import EntryReader, Evidence, Rule, Selector, ToolDefinition
 from repotainer.scanning.inventory import InventoryEntry
 
 
@@ -15,3 +15,4 @@ def _poetry_workflow(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[
 
 
 POETRY_RULE = Rule("poetry-workflow", (Selector(filename="pyproject.toml"),), _poetry_workflow)
+POETRY_TOOL = ToolDefinition("poetry", "Poetry", (POETRY_RULE,))

@@ -47,13 +47,20 @@ def detect(inventory: Inventory, rules: Sequence[Rule]) -> DetectionResult:
         del reader
 
     return DetectionResult(
-        tools=tuple(ToolEvidence(tool, tuple(sorted(evidence[tool], key=_evidence_key))) for tool in sorted(evidence)),
+        tools=tuple(ToolEvidence(tool, tuple(sorted(evidence[tool], key=evidence_key))) for tool in sorted(evidence)),
         diagnostics=tuple(sorted(diagnostics, key=lambda item: (item.path, item.reader, item.reason))),
     )
 
 
-def _evidence_key(item: Evidence) -> tuple[tuple[str, ...], bool, tuple[str, ...], bool, str]:
-    return item.path, item.field is not None, item.field or (), item.value is not None, item.value or ""
+def evidence_key(item: Evidence) -> tuple[tuple[str, ...], bool, tuple[str, ...], bool, str, tuple[str, ...]]:
+    return (
+        item.path,
+        item.field is not None,
+        item.field or (),
+        item.value is not None,
+        item.value or "",
+        item.source or (),
+    )
 
 
 def _index_rules(

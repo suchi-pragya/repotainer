@@ -4,7 +4,8 @@ from typing import Annotated
 
 import typer
 
-from repotainer.detection import BUILTIN_RULES, detect
+from repotainer.detection import BUILTIN_REGISTRY, ToolRegistry, detect
+from repotainer.detection.model import LATEST
 from repotainer.scaffold import (
     ScaffoldConflictError,
     ScaffoldDestinations,
@@ -29,7 +30,7 @@ from repotainer.terminal import (
     display_text,
     source,
 )
-from repotainer.version_resolution import SUPPORTED_TOOLS, VersionResolution, resolve_tool
+from repotainer.version_resolution import VersionChoice, VersionResolution, resolve_tool
 
 _MISE = Path("mise.toml")
 
@@ -41,6 +42,10 @@ def run(
     ] = False,
 ) -> None:
     """Inventory a directory, print detected tool evidence, and generate a dev container scaffold."""
+    _run(path, dry_run=dry_run, registry=BUILTIN_REGISTRY)
+
+
+def _run(path: Path, *, dry_run: bool, registry: ToolRegistry) -> None:
     terminal = Terminal(sys.stdin, sys.stdout, sys.stderr)
     try:
         context = inspect_repository(path)
@@ -80,7 +85,7 @@ def run(
         terminal.line("Inventory cancelled.", err=True)
         raise typer.Exit(code=1)
 
-    result = detect(inventory, BUILTIN_RULES)
+    result = detect(inventory, registry.rules)
     files = sum(entry.kind == "file" for entry in inventory.entries)
 
     def report_evidence() -> None:
@@ -97,17 +102,28 @@ def run(
     else:
         report_evidence()
 
-    resolutions = tuple(resolve_tool(tool) for tool in result.tools if tool.tool in SUPPORTED_TOOLS and tool.evidence)
-    _report_recommendations(terminal, resolutions)
+    resolutions = tuple(
+        resolve_tool(tool, definition.installation)
+        for tool in result.tools
+        if tool.evidence and (definition := registry.get(tool.tool)) is not None and definition.installation is not None
+    )
+    interactive = _can_prompt()
+    _report_recommendations(terminal, resolutions, interactive=interactive)
+    if not interactive and any(resolution.choices for resolution in resolutions):
+        if compact_report:
+            report_evidence()
+        terminal.line("Error: Version selection requires terminals on stdin and stderr.", err=True)
+        raise typer.Exit(code=2)
     try:
         destinations = inspect_scaffold(inventory.scan_root)
         if not terminal.compact:
-            _report_existing(terminal, destinations)
-        interactive = _can_prompt()
+            _report_existing(terminal, destinations, registry)
         try:
-            requests = _choose_requests(terminal, resolutions, interactive=interactive)
-            plan = plan_scaffold(destinations, requests)
-            replace_devcontainer, replace_mise = _approve_replacements(terminal, plan, interactive=interactive)
+            requests = _choose_requests(terminal, resolutions, registry=registry)
+            plan = plan_scaffold(destinations, requests, registry=registry)
+            replace_devcontainer, replace_mise = _approve_replacements(
+                terminal, plan, interactive=interactive, registry=registry
+            )
         except WizardQuitError as exc:
             terminal.line("Wizard cancelled. No files written.", err=True)
             raise typer.Exit(code=2) from exc
@@ -165,40 +181,49 @@ def run(
         terminal.line(f"Warning: Could not remove backup at {display_path(writes.leftover_backup)}", err=True)
 
 
-def _report_recommendations(terminal: Terminal, resolutions: tuple[VersionResolution, ...]) -> None:
+def _report_recommendations(
+    terminal: Terminal, resolutions: tuple[VersionResolution, ...], *, interactive: bool
+) -> None:
     for resolution in resolutions:
+        tool = display_text(resolution.tool)
         for diagnostic in resolution.diagnostics:
-            terminal.line(f"Warning: {resolution.tool}: {diagnostic.message}", err=True)
+            terminal.line(f"Warning: {tool}: {diagnostic.message}", err=True)
             for item in diagnostic.evidence:
                 terminal.line(f"  {source(item)}", err=True)
             for item in diagnostic.ignored:
                 terminal.line(f"  Set aside: {source(item)}", err=True)
         if resolution.request is None:
-            if not terminal.compact:
-                terminal.line(f"Conflicting {resolution.tool} version declarations:", err=True)
+            if not terminal.compact or not interactive:
+                terminal.line(f"Conflicting {tool} version declarations:", err=True)
                 for item in resolution.conflict:
                     terminal.line(f"  {source(item)}", err=True)
+            if not interactive:
+                for choice in resolution.choices:
+                    terminal.line(f"  Candidate: {display_text(choice.request)}", err=True)
+                    for item in choice.evidence:
+                        terminal.line(f"    {source(item)}", err=True)
         elif not terminal.compact:
-            terminal.line(f'Recommended Mise request: {resolution.tool} = "{resolution.request}"', err=True)
+            terminal.line(f'Recommended Mise request: {tool} = "{display_text(resolution.request)}"', err=True)
 
 
-def _report_existing(terminal: Terminal, destinations: ScaffoldDestinations) -> None:
+def _report_existing(terminal: Terminal, destinations: ScaffoldDestinations, registry: ToolRegistry) -> None:
     if not destinations.existing:
         return
     terminal.line("Existing scaffold files:", err=True)
     for path in sorted(destinations.existing):
         terminal.line(f"  {display_path(path)}", err=True)
     if _MISE in destinations.existing:
-        for detail in _mise_details(destinations):
+        for detail in _mise_details(destinations, registry):
             terminal.line(detail, err=True)
 
 
-def _mise_details(destinations: ScaffoldDestinations) -> tuple[str, ...]:
-    tools = existing_mise_tools(destinations)
+def _mise_details(destinations: ScaffoldDestinations, registry: ToolRegistry) -> tuple[str, ...]:
+    tools = existing_mise_tools(destinations, registry=registry)
     if tools is None:
         return ("Could not read the existing Mise tool table.",)
     return tuple(
-        f"Current Mise request: {tool!r} = " + (f'"{request}"' if request is not None else "custom request")
+        f"Current Mise request: {tool!r} = "
+        + (f'"{display_text(request)}"' if request is not None else "custom request")
         for tool, request in tools
     )
 
@@ -208,48 +233,51 @@ def _can_prompt() -> bool:
 
 
 def _choose_requests(
-    terminal: Terminal, resolutions: tuple[VersionResolution, ...], *, interactive: bool
+    terminal: Terminal, resolutions: tuple[VersionResolution, ...], *, registry: ToolRegistry
 ) -> ToolRequests:
     requests = []
     for resolution in resolutions:
         request = resolution.request
         if request is None:
-            if interactive and resolution.choices:
-                choices = tuple(
-                    (str(number), f"{number}. {choice.request}", tuple(source(item) for item in choice.evidence))
-                    for number, choice in enumerate(resolution.choices, 1)
-                ) + ((str(len(resolution.choices) + 1), f"{len(resolution.choices) + 1}. latest", ()),)
-                details = tuple(
-                    line
-                    for _, label, sources in choices
-                    for line in (f"  {label}", *(f"     {item}" for item in sources))
-                )
-                options = tuple(choice.request for choice in resolution.choices) + ("latest",)
-                while True:
-                    answer = terminal.ask(
-                        f"Choose a {'Python' if terminal.compact and resolution.tool == 'python' else resolution.tool} version",
-                        details,
-                        "Enter a choice number:",
-                        choices=choices,
-                    )
-                    try:
-                        choice_number = int(answer)
-                    except ValueError:
-                        choice_number = 0
-                    if 1 <= choice_number <= len(options):
-                        request = options[choice_number - 1]
-                        break
-                    terminal.line(f"Choose a number from 1 to {len(options)}.", err=True)
-                terminal.line(f'Selected Mise request: {resolution.tool} = "{request}"', err=True, style=APPROVED)
-            else:
-                reason = "no usable candidate" if not resolution.choices else "unattended run"
-                terminal.line(f'Warning: {resolution.tool}: using "latest" ({reason}).', err=True)
-                request = "latest"
+            request = _prompt_for_request(terminal, resolution, registry)
         requests.append((resolution.tool, request))
     return tuple(requests)
 
 
-def _approve_replacements(terminal: Terminal, plan: ScaffoldPlan, *, interactive: bool) -> tuple[bool, bool]:
+def _prompt_for_request(terminal: Terminal, resolution: VersionResolution, registry: ToolRegistry) -> str:
+    definition = registry.get(resolution.tool)
+    assert definition is not None and resolution.choices
+    latest = next((choice for choice in resolution.choices if choice.request == LATEST), VersionChoice(LATEST, ()))
+    options = (*(choice for choice in resolution.choices if choice.request != LATEST), latest)
+    choices = tuple(
+        (str(number), f"{number}. {display_text(choice.request)}", tuple(map(source, choice.evidence)))
+        for number, choice in enumerate(options, 1)
+    )
+    details = tuple(
+        line for _, label, sources in choices for line in (f"  {label}", *(f"     {item}" for item in sources))
+    )
+    while True:
+        answer = terminal.ask(
+            f"Choose a {display_text(definition.label)} version", details, "Enter a choice number:", choices=choices
+        )
+        try:
+            choice_number = int(answer)
+        except ValueError:
+            choice_number = 0
+        if 1 <= choice_number <= len(options):
+            request = options[choice_number - 1].request
+            terminal.line(
+                f'Selected Mise request: {display_text(resolution.tool)} = "{display_text(request)}"',
+                err=True,
+                style=APPROVED,
+            )
+            return request
+        terminal.line(f"Choose a number from 1 to {len(options)}.", err=True)
+
+
+def _approve_replacements(
+    terminal: Terminal, plan: ScaffoldPlan, *, interactive: bool, registry: ToolRegistry
+) -> tuple[bool, bool]:
     existing = plan.destinations.existing
     approvals = []
     for label, is_mise in (("Dev Container scaffold", False), ("Mise configuration", True)):
@@ -260,7 +288,7 @@ def _approve_replacements(terminal: Terminal, plan: ScaffoldPlan, *, interactive
         actions = tuple("Replace entire file" if path in existing else "Create if approved" for path, _ in group)
         details = [f"{action} · {display_path(path)}" for (path, _), action in zip(group, actions, strict=True)]
         if is_mise:
-            details.extend(_mise_details(plan.destinations))
+            details.extend(_mise_details(plan.destinations, registry))
         details.append("Yes applies every listed change. No keeps existing files and leaves missing files absent.")
         details.append("Preview shows the complete proposed files.")
         while True:

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 from unittest.mock import Mock, patch
 
-from repotainer.detection import BUILTIN_RULES, detect
+from repotainer.detection import BUILTIN_RULES, ToolRegistry, detect
 from repotainer.detection.model import (
     DetectionResult,
     Diagnostic,
@@ -15,14 +15,19 @@ from repotainer.detection.model import (
     EntryReader,
     Evidence,
     EvidenceSharing,
+    InstallationPolicy,
     Rule,
     Selector,
     TomlValue,
+    ToolDefinition,
     ToolEvidence,
+    VersionOperations,
+    VersionSource,
 )
 from repotainer.detection.readers import FILE_SIZE_LIMIT
 from repotainer.detection.rules import BUILTIN_RULES as RULES_PACKAGE_REGISTRY
 from repotainer.scanning.inventory import Inventory, InventoryEntry, scan_inventory
+from repotainer.version_resolution import resolve_tool
 
 
 def presence(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
@@ -422,11 +427,21 @@ class DetectionTests(unittest.TestCase):
                     ToolEvidence(
                         "python",
                         (
-                            Evidence(("app", ".python-version"), value="3.12"),
-                            Evidence(("app", "pyproject.toml"), ("project", "requires-python"), ">=3.13"),
+                            Evidence(("app", ".python-version"), value="3.12", source=("python", "version-file")),
+                            Evidence(
+                                ("app", "pyproject.toml"),
+                                ("project", "requires-python"),
+                                ">=3.13",
+                                ("python", "requires-python"),
+                            ),
                             Evidence(("app", "pyproject.toml"), ("tool", "poetry")),
                             Evidence(("app", "uv.lock")),
-                            Evidence(("samples", "pyproject.toml"), ("project", "requires-python"), ">=3.13"),
+                            Evidence(
+                                ("samples", "pyproject.toml"),
+                                ("project", "requires-python"),
+                                ">=3.13",
+                                ("python", "requires-python"),
+                            ),
                         ),
                     ),
                     ToolEvidence("uv", (Evidence(("app", "uv.lock")),)),
@@ -482,7 +497,15 @@ class DetectionTests(unittest.TestCase):
             DetectionResult(
                 tools=(
                     ToolEvidence(
-                        "python", (Evidence(("valid", "pyproject.toml"), ("project", "requires-python"), " >=3.13 "),)
+                        "python",
+                        (
+                            Evidence(
+                                ("valid", "pyproject.toml"),
+                                ("project", "requires-python"),
+                                " >=3.13 ",
+                                ("python", "requires-python"),
+                            ),
+                        ),
                     ),
                 ),
                 diagnostics=(
@@ -494,6 +517,53 @@ class DetectionTests(unittest.TestCase):
                 ),
             ),
         )
+
+    def test_colliding_local_source_ids_keep_their_owner_when_shared(self) -> None:
+        self.write("shared.txt")
+        operations = VersionOperations(lambda constraints: constraints[0], lambda constraint, _: constraint)
+
+        def definition(name: str, presence_from: tuple[str, ...] = ()) -> ToolDefinition:
+            def extract(entry: InventoryEntry, reader: EntryReader) -> Evidence:
+                return Evidence(entry.relative_path, value=f"{name}-version")
+
+            version_source = VersionSource("same-id", Selector(filename="shared.txt"), extract, str)
+            policy = InstallationPolicy(
+                lambda value: value in {"latest", f"{name}-version"}, ((version_source,),), operations
+            )
+            return ToolDefinition(name, name, presence_from=presence_from, installation=policy)
+
+        owner = definition("owner")
+        receiver = definition("receiver", ("owner",))
+        expected_shared = Evidence(("shared.txt",), value="owner-version", source=("owner", "same-id"))
+        results = []
+        for definitions in ((owner, receiver), (receiver, owner)):
+            registry = ToolRegistry(definitions)
+            result = detect(self.inventory(), registry.rules)
+            results.append(result)
+            owner_evidence, receiver_evidence = result.tools
+            self.assertEqual(owner_evidence.evidence, (expected_shared,))
+            self.assertIn(expected_shared, receiver_evidence.evidence)
+            for tool, evidence in zip((owner, receiver), result.tools, strict=True):
+                assert tool.installation is not None
+                resolution = resolve_tool(evidence, tool.installation)
+                self.assertEqual(resolution.request, f"{tool.id}-version")
+                self.assertEqual(resolution.diagnostics, ())
+        self.assertEqual(results[0], results[1])
+
+    def test_registry_validates_labels_fallbacks_and_source_assignments(self) -> None:
+        def extract(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
+            return None
+
+        version_source = VersionSource("pin", Selector(filename="version.txt"), extract, str)
+        operations = VersionOperations(lambda constraints: constraints[0], lambda constraint, _: constraint)
+        duplicated = InstallationPolicy(lambda _: True, ((version_source,), (version_source,)), operations)
+        for definition, message in (
+            (ToolDefinition("x", " "), "nonblank display label"),
+            (ToolDefinition("x", "X", installation=InstallationPolicy(lambda _: False)), "policy must accept"),
+            (ToolDefinition("x", "X", installation=duplicated), "duplicate version source ID"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                ToolRegistry((definition,))
 
     def test_empty_inventory_and_test_only_go_rule(self) -> None:
         self.assertIs(BUILTIN_RULES, RULES_PACKAGE_REGISTRY)

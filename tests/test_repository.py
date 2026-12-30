@@ -9,10 +9,20 @@ from unittest.mock import patch
 from typer.testing import CliRunner, Result
 
 from repotainer.cli import app
-from repotainer.detection import BUILTIN_RULES, detect
-from repotainer.detection.model import DetectionResult, Evidence, ToolEvidence
+from repotainer.detection import BUILTIN_RULES, ToolRegistry, detect
+from repotainer.detection.model import (
+    DetectionResult,
+    EntryReader,
+    Evidence,
+    InstallationPolicy,
+    Selector,
+    ToolDefinition,
+    ToolEvidence,
+    VersionOperations,
+    VersionSource,
+)
 from repotainer.scaffold import ScaffoldWriteError
-from repotainer.scanning.inventory import scan_inventory
+from repotainer.scanning.inventory import InventoryEntry, scan_inventory
 from repotainer.scanning.repository import inspect_repository
 
 
@@ -65,6 +75,63 @@ class RepositoryTests(unittest.TestCase):
             else:
                 self.assertEqual(after.get(path), before.get(path), path)
         return result
+
+    def test_registry_only_tool_reaches_generated_mise(self) -> None:
+        def extract(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
+            content = reader.read_text(entry)
+            return None if content is None else Evidence(entry.relative_path, value=content.strip())
+
+        source_rule = VersionSource("pin", Selector(filename=".fixture-version"), extract, str)
+        policy = InstallationPolicy(
+            lambda request: request in {"latest", "fixture-7"},
+            ((source_rule,),),
+            VersionOperations(lambda values: values[0] if len(set(values)) == 1 else None, lambda value, _: value),
+        )
+        registry = ToolRegistry((ToolDefinition("fixture/tool", "Fixture Tool", installation=policy),))
+        (self.root / ".fixture-version").write_text("fixture-7", encoding="utf-8")
+        with patch("repotainer.commands.main.BUILTIN_REGISTRY", registry):
+            result = self.runner.invoke(app, [str(self.root)])
+        self.assertEqual(result.exit_code, 0, result.output)
+        generated = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
+        self.assertEqual(generated, {"tools": {"fixture/tool": "fixture-7"}})
+
+    def test_registered_menu_shows_evidence_derived_latest_once_and_last(self) -> None:
+        def extract(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
+            content = reader.read_text(entry)
+            return None if content is None else Evidence(entry.relative_path, value=content.strip())
+
+        source_rule = VersionSource("pin", Selector(filename=".fixture-version"), extract, str)
+        policy = InstallationPolicy(
+            lambda request: request in {"latest", "fixed"},
+            ((source_rule,),),
+            VersionOperations(lambda values: values[0] if len(set(values)) == 1 else None, lambda value, _: value),
+        )
+        registry = ToolRegistry((ToolDefinition("fixture", "Fixture Tool", installation=policy),))
+        (self.root / ".fixture-version").write_text("latest", encoding="utf-8")
+        (self.root / "nested").mkdir()
+        (self.root / "nested" / ".fixture-version").write_text("fixed", encoding="utf-8")
+        with (
+            patch("repotainer.commands.main.BUILTIN_REGISTRY", registry),
+            patch("repotainer.commands.main._can_prompt", return_value=True),
+        ):
+            result = self.runner.invoke(app, [str(self.root)], input="2\n")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Choose a Fixture Tool version", result.stderr)
+        self.assertIn("1. fixed\n     nested/.fixture-version", result.stderr)
+        self.assertIn("2. latest\n     .fixture-version = 'latest'", result.stderr)
+        self.assertNotIn("3. latest", result.stderr)
+        self.assertEqual(tomllib.loads((self.root / "mise.toml").read_text()), {"tools": {"fixture": "latest"}})
+
+    def test_existing_mise_preview_uses_registered_formats_and_withholds_unknown_values(self) -> None:
+        (self.root / "mise.toml").write_text(
+            '[tools]\npython = "3.15.0rc1"\nuv = "3.12"\nunknown_latest = "latest"\nunknown_number = "3.12"\n',
+            encoding="utf-8",
+        )
+        result = self._invoke_dry_run(self.root)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Current Mise request: 'python' = \"3.15.0rc1\"", result.stderr)
+        for tool in ("uv", "unknown_latest", "unknown_number"):
+            self.assertIn(f"Current Mise request: {tool!r} = custom request", result.stderr)
 
     def test_dry_run_previews_fresh_project_for_explicit_and_default_path(self) -> None:
         (self.root / ".python-version").write_bytes(b"3.13.7\n")
@@ -206,7 +273,7 @@ class RepositoryTests(unittest.TestCase):
                 result = self.runner.invoke(app, [str(target)])
 
                 self.assertEqual(result.exit_code, 0, result.output)
-                self.assertNotIn("Choose a python version", result.output)
+                self.assertNotIn("Choose a Python version", result.output)
                 self.assertEqual(tomllib.loads((target / "mise.toml").read_text()), {"tools": {"python": "3.12"}})
                 self.assertTrue((target / ".devcontainer" / "devcontainer.json").is_file())
                 if selected == ".":
@@ -216,16 +283,21 @@ class RepositoryTests(unittest.TestCase):
                     self.assertNotIn(".python-version", result.output)
                     self.assertFalse((root / "mise.toml").exists())
 
-    def test_unsupported_authoritative_evidence_uses_latest_with_warning(self) -> None:
-        (self.root / ".python-version").write_bytes(b"3.13.7\n")
-        (self.root / "pyproject.toml").write_bytes(b'[project]\nrequires-python = ">=3.15.0rc1,<3.16"\n')
-
+    def test_invalid_manifest_warns_and_keeps_supported_pin(self) -> None:
+        (self.root / ".python-version").write_text("3.13.7", encoding="utf-8")
+        (self.root / "pyproject.toml").write_text('[project]\nrequires-python = "banana"\n', encoding="utf-8")
         result = self.runner.invoke(app, [str(self.root)])
-
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn("pyproject.toml 'project.requires-python' = '>=3.15.0rc1,<3.16'", result.stderr)
-        self.assertIn("compatibility with the highest-priority declaration", result.stderr)
-        self.assertEqual(tomllib.loads((self.root / "mise.toml").read_text()), {"tools": {"python": "latest"}})
+        self.assertIn("pyproject.toml 'project.requires-python' = 'banana'", result.stderr)
+        self.assertIn("invalid version declaration", result.stderr)
+        self.assertEqual(tomllib.loads((self.root / "mise.toml").read_text()), {"tools": {"python": "3.13.7"}})
+
+    def test_exact_prerelease_reaches_dry_run_and_generated_mise(self) -> None:
+        (self.root / "pyproject.toml").write_bytes(b'[project]\nrequires-python = "==3.15.0rc1"\n')
+        proposals = self._preview_files(self._invoke_dry_run(self.root))
+        preview = proposals[Path("mise.toml")][1].decode()
+        self.assertEqual(tomllib.loads(preview), {"tools": {"python": "3.15.0rc1"}})
+        self._assert_generation_matches_preview(self.root, proposals)
 
     def write_manifest_conflict(self, root: Path) -> None:
         nested = root / "examples" / "legacy"
@@ -254,7 +326,7 @@ class RepositoryTests(unittest.TestCase):
                     * 2,
                 )
                 self.assertIn("Choose a number from 1 to 3.", result.stderr)
-                self.assertNotIn("Choose a python version", result.stdout)
+                self.assertNotIn("Choose a Python version", result.stdout)
 
     def test_prompt_uses_stdin_and_stderr_terminals(self) -> None:
         for stdin_tty, stderr_tty in ((True, True), (False, True), (True, False)):
@@ -266,13 +338,39 @@ class RepositoryTests(unittest.TestCase):
                 self.write_manifest_conflict(root)
                 interactive = stdin_tty and stderr_tty
                 result = self.runner.invoke(app, [str(root)], input="2\n" if interactive else "")
-                self.assertEqual(result.exit_code, 0, result.output)
-                self.assertEqual("Choose a python version" in result.stderr, interactive)
-                if not interactive:
-                    self.assertIn('using "latest" (unattended run)', result.stderr)
+                self.assertEqual(result.exit_code, 0 if interactive else 2, result.output)
+                self.assertEqual("Choose a Python version" in result.stderr, interactive)
+                if interactive:
+                    self.assertEqual(tomllib.loads((root / "mise.toml").read_text()), {"tools": {"python": "3.13"}})
+                else:
+                    self.assertIn("Candidate: 3.12", result.stderr)
                     self.assertIn("examples/legacy/pyproject.toml", result.stderr)
-                expected = "3.13" if interactive else "latest"
-                self.assertEqual(tomllib.loads((root / "mise.toml").read_text()), {"tools": {"python": expected}})
+                    self.assertFalse((root / "mise.toml").exists())
+
+    def test_unattended_conflict_preempts_blocked_destination_in_dry_run_and_write(self) -> None:
+        self.write_manifest_conflict(self.root)
+        (self.root / ".devcontainer").touch()
+        before = self._project_tree(self.root)
+        for args in (["--dry-run"], []):
+            with self.subTest(args=args), patch("repotainer.commands.main.inspect_scaffold") as inspect:
+                result = self.runner.invoke(app, [*args, str(self.root)])
+                inspect.assert_not_called()
+                self.assertEqual(result.exit_code, 2, result.output)
+                self.assertIn(
+                    "Candidate: 3.12\n    examples/legacy/pyproject.toml 'project.requires-python'", result.stderr
+                )
+                self.assertIn("Candidate: 3.13\n    pyproject.toml 'project.requires-python'", result.stderr)
+                self.assertNotIn("--- Begin proposed contents ---", result.stdout)
+                self.assertEqual(self._project_tree(self.root), before)
+
+    def test_conflict_with_one_usable_candidate_still_prompts(self) -> None:
+        self.write_manifest_conflict(self.root)
+        (self.root / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.13,<3.13"\n', encoding="utf-8")
+        with patch("repotainer.commands.main._can_prompt", return_value=True):
+            result = self.runner.invoke(app, [str(self.root)], input="1\n")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("1. 3.12", result.stderr)
+        self.assertIn("2. latest", result.stderr)
 
     def test_interrupted_version_prompt_leaves_project_untouched(self) -> None:
         self.write_manifest_conflict(self.root)
@@ -295,7 +393,7 @@ class RepositoryTests(unittest.TestCase):
         self.assertFalse((self.root / ".devcontainer").exists())
 
     def test_version_warning_displays_control_characters_as_text(self) -> None:
-        unusual = Evidence(("example\npath", ".python-version"), value="3.13.\x1b")
+        unusual = Evidence(("example\npath", ".python-version"), value="3.13.\x1b", source=("python", "version-file"))
         detection = DetectionResult((ToolEvidence("python", (unusual,)),), ())
         with patch("repotainer.commands.main.detect", return_value=detection):
             result = self.runner.invoke(app, [str(self.root)])
@@ -607,20 +705,18 @@ class RepositoryTests(unittest.TestCase):
                 (project / "mise.toml").write_bytes(b"[tools]\n")
                 answers = "1\ny\n" if interactive else ""
                 preview = self._invoke_dry_run(project, answers=answers)
-                proposals = self._preview_files(preview)
                 if interactive:
+                    proposals = self._preview_files(preview)
                     self.assertIn("1. 3.12\n     examples/legacy/pyproject.toml", preview.stderr)
                     self.assertIn("2. 3.13\n     pyproject.toml", preview.stderr)
                     self.assertIn('Selected Mise request: python = "3.12"', preview.stderr)
                     self.assertEqual(proposals[Path("mise.toml")], ("Would replace", b'[tools]\npython = "3.12"\n'))
+                    self._assert_generation_matches_preview(project, proposals, answers=answers)
                 else:
-                    self.assertIn('using "latest" (unattended run)', preview.stderr)
+                    self.assertEqual(preview.exit_code, 2, preview.output)
+                    self.assertIn("Candidate: 3.12", preview.stderr)
                     self.assertNotIn("Replace existing", preview.stderr)
-                    self.assertNotIn("Skipped", preview.stdout)
-                    self.assertEqual(
-                        proposals[Path("mise.toml")], ("Approval unavailable", b'[tools]\npython = "latest"\n')
-                    )
-                self._assert_generation_matches_preview(project, proposals, answers=answers)
+                    self.assertNotIn("--- Begin proposed contents ---", preview.stdout)
 
     def test_dry_run_reports_template_read_failure(self) -> None:
         with patch("repotainer.scaffold.files", return_value=self.root / "missing-resources"):
