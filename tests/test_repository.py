@@ -208,7 +208,7 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("Files: 3", result.stdout)
         config = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
-        self.assertEqual(config, {"tools": {"python": "3.13", "uv": "latest"}})
+        self.assertEqual(config, {"tools": {"poetry": "latest", "python": "3.13", "uv": "latest"}})
         self.assertIn(
             "Detected evidence\npoetry\n  pyproject.toml 'tool.poetry' (present)\n"
             "python\n  .python-version = '3.13'\n"
@@ -244,15 +244,28 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(config, {"tools": {"python": "latest", "uv": "latest"}})
         self.assertFalse((nested / "mise.toml").exists())
 
-    def test_poetry_evidence_adds_only_python_to_mise_config(self) -> None:
-        (self.root / "pyproject.toml").write_text("[tool.poetry]\n", encoding="utf-8")
+    def test_poetry_evidence_adds_poetry_and_python_to_mise_config(self) -> None:
+        fixtures = {
+            "table": ({"pyproject.toml": "[tool.poetry]\n"}, "latest"),
+            "lockfile": ({"poetry.lock": ""}, "latest"),
+            "standard-manifest": (
+                {"pyproject.toml": '[project]\nrequires-python = ">=3.12,<3.13"\n', "poetry.lock": ""},
+                "3.12",
+            ),
+        }
+        for name, (files, python) in fixtures.items():
+            with self.subTest(name=name):
+                root = self.root / name
+                root.mkdir()
+                for filename, content in files.items():
+                    (root / filename).write_text(content, encoding="utf-8")
 
-        result = self.runner.invoke(app, [str(self.root)])
+                result = self.runner.invoke(app, [str(root)])
 
-        self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn("\npoetry\n", result.stdout)
-        config = tomllib.loads((self.root / "mise.toml").read_text(encoding="utf-8"))
-        self.assertEqual(config, {"tools": {"python": "latest"}})
+                self.assertEqual(result.exit_code, 0, result.output)
+                self.assertIn("\npoetry\n", result.stdout)
+                config = tomllib.loads((root / "mise.toml").read_text(encoding="utf-8"))
+                self.assertEqual(config, {"tools": {"poetry": "latest", "python": python}})
 
     def test_manifest_takes_precedence_over_conflicting_series(self) -> None:
         (self.root / ".python-version").write_text("3.12\n", encoding="utf-8")

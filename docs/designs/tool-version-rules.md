@@ -65,7 +65,9 @@ The registry compiles version selectors and extractors into ordinary detection r
 | --- | --- | --- | --- |
 | [Python](../../src/repotainer/detection/rules/python.py) | Extracted Python version declarations and shared observations from uv and Poetry | Tier 1 uses the supported PEP 440 specifier syntax for `pyproject.toml` → `project.requires-python`. Tier 2 uses exact releases, including supported prereleases, and numeric minor series from `.python-version`. | Resolve Python requests and fall back to `latest`. |
 | [uv](../../src/repotainer/detection/rules/uv.py) | `uv.lock` | No version sources | Request `latest`. |
-| [Poetry](../../src/repotainer/detection/rules/poetry.py) | The `tool.poetry` table in `pyproject.toml` | No version sources | Detection only. |
+| [Poetry](../../src/repotainer/detection/rules/poetry.py) | The `tool.poetry` table in `pyproject.toml`, or `poetry.lock` | No version sources | Request `latest`. |
+
+Poetry was detection-only when this design was first implemented. Rajesh approved the lockfile indicator and the `latest` request on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it. Python constraints under `tool.poetry.dependencies` are not read.
 
 The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection.
 
@@ -207,7 +209,7 @@ Complete the three [implementation checkpoints](#implementation-checkpoints) in 
 | Registry validation | Reject a blank display label and an installable policy that fails to validate `latest`. |
 | Interval work | Exercise many out-of-order exclusions in one manifest and constraints across many manifests. Verify the expected intersection and one visit per sorted boundary in each sweep. |
 | Writer and existing-config preview | Round-trip a policy-accepted key and request that need quoting or escaping with `tomllib` and assert exact tool-table equality. Reject control characters and duplicate tool IDs even if a policy accepts them. List unknown tool names with values withheld, including numeric and `latest` values, and display accepted values for registered tools literally. |
-| Presence and extraction | Direct extracted declarations detect Python even if their values fail version parsing. A missing or omitted declaration alone produces no Python evidence. Read and TOML failures produce detection diagnostics. `uv.lock` still generates uv and Python requests, and a `tool.poetry` table contributes Python presence without generating a Poetry entry. |
+| Presence and extraction | Direct extracted declarations detect Python even if their values fail version parsing. A missing or omitted declaration alone produces no Python evidence. Read and TOML failures produce detection diagnostics. `uv.lock` still generates uv and Python requests, and a `tool.poetry` table or `poetry.lock` generates Poetry and Python requests. |
 
 Run `uv run python -m unittest discover -s tests` at each checkpoint and require a passing suite before continuing. Run `ruff check .`, `ruff format --check .`, `ty check`, and `rumdl check AGENTS.md README.md docs` per the [development checks](../development.md#checks). Verify local links and referenced headings, assert generated TOML by parsing its tool table, and use terminal and nonterminal fixtures for prompt behavior.
 
@@ -216,5 +218,7 @@ Run `uv run python -m unittest discover -s tests` at each checkpoint and require
 Verified on 2026-12-30 in the working tree based on `f272458d`, using Python 3.14.10 from the local project environment. The registry checkpoint ran 94 tests and the prerelease checkpoint ran 97. The final suite ran 107 tests, with the Windows junction test skipped on Linux at each checkpoint. All other tests passed.
 
 The final suite covers the test-only tool registration through generated `mise.toml`, shared source ownership, stable and prerelease request selection, bounded intersection work, unattended conflicts before destination inspection, and TOML round-tripping. A separate comparison of 3,000 generated stable numeric cases matched the previous resolver's requests and choices. Ruff lint and formatting, `ty check`, Markdown lint, and local link and heading checks passed. No Dev Container or Mise installation was run.
+
+The Poetry lockfile indicator and `latest` request were added later on 2026-12-30. The full suite ran 125 tests, with the Windows junction test skipped on Linux, and all others passed. Dry runs on projects created with Poetry 2.4.3 requested Poetry for a manifest with only a `project` table plus `poetry.lock`, for a `tool.poetry` table, and for a lockfile alone. Mise 2026.12.22 lists `poetry` in its registry. Installing it through Mise was not tested.
 
 *Drafted with EGM*

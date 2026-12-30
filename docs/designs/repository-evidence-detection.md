@@ -175,6 +175,7 @@ Within a tool group, merge exact duplicates of `(path, field, value)`. Different
 | Python runtime | Match regular files named `.python-version` or `pyproject.toml`. For a version file, strip whitespace from each line and retain the text only if exactly one line remains nonblank. For a manifest, retain the string at `("project", "requires-python")` when it contains non-whitespace text. Preserve the extracted TOML string. Both sources contribute independently to `python`. |
 | uv workflow | Match a regular file named `uv.lock`. Emit path-only evidence for `uv`. |
 | Poetry workflow | Match a regular file named `pyproject.toml`. Emit evidence for `poetry` with field `("tool", "poetry")` and no value when that field is a TOML table. Reuse the same TOML result if the Python rule requested it. |
+| Poetry lockfile | Match a regular file named `poetry.lock`. Emit path-only evidence for `poetry`. Added on 2026-12-30 because a Poetry 2 manifest can omit `tool.poetry`. |
 
 A blank or multiline nonblank version request file, an absent or unsupported field, and a manifest value of the wrong type yield no evidence for that declaration. A failed content request still produces the reader diagnostic specified above. The [rules package](../../src/repotainer/detection/rules/__init__.py) registers these tool-specific rules. Python declares uv and Poetry as its evidence sources.
 

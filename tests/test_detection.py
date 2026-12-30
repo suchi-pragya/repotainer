@@ -473,6 +473,17 @@ class DetectionTests(unittest.TestCase):
             result, DetectionResult((ToolEvidence("poetry", observations), ToolEvidence("python", observations)), ())
         )
 
+    def test_poetry_lockfile_contributes_python_evidence_without_being_opened(self) -> None:
+        self.write("poetry.lock", b"\xff")
+        inventory = self.inventory()
+        with patch.object(Path, "open", side_effect=AssertionError("opened the Poetry lockfile")):
+            result = detect(inventory, BUILTIN_RULES)
+
+        observations = (Evidence(("poetry.lock",)),)
+        self.assertEqual(
+            result, DetectionResult((ToolEvidence("poetry", observations), ToolEvidence("python", observations)), ())
+        )
+
     def test_toml_ignores_one_leading_byte_order_mark(self) -> None:
         manifest = b'[project]\nrequires-python = ">=3.12"\n[tool.poetry]\n'
         self.write("plain/pyproject.toml", manifest)

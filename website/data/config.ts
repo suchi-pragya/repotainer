@@ -16,6 +16,6 @@ export const SITE: SiteConfig = {
 export const SUPPORTED_TOOLS = [
   { name: "Python", evidence: "Version requirements and pins" },
   { name: "uv", evidence: "uv.lock files" },
-  { name: "Poetry", evidence: "Poetry configuration in pyproject.toml" },
+  { name: "Poetry", evidence: "poetry.lock files and pyproject.toml configuration" },
   { name: "Node.js", evidence: "package.json, .nvmrc, and .node-version" },
 ]

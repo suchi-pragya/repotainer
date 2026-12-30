@@ -70,6 +70,7 @@ Apply each distinct source–receiver pair once. A source with `E` distinct dire
 | --- | --- | --- | --- |
 | A regular `uv.lock` | `uv` | `python` | The relative path with no field or value |
 | A `pyproject.toml` containing a `[tool.poetry]` table | `poetry` | `python` | The relative path and `("tool", "poetry")` field with no value |
+| A regular `poetry.lock` | `poetry` | `python` | The relative path with no field or value. Added on 2026-12-30. |
 
 When a manifest also declares `project.requires-python`, that declaration and the shared Poetry observation remain separate in the Python group because their fields differ. For a malformed manifest, the built-in readers report the existing parse diagnostic and the built-in evaluators emit no observations from the failed parse.
 
