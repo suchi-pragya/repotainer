@@ -4,6 +4,7 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [Go tool rule](go-tool-rule.md) | 2026-12-31 | Go detection, `go.mod` and `go.work` lines, `.go-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](go-tool-rule.md#implementation-verification) |
 | [pnpm tool rule](pnpm-tool-rule.md) | 2026-12-30 | pnpm detection, `package.json` declarations, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](pnpm-tool-rule.md#implementation-verification) |
 | [Node.js tool rule](nodejs-tool-rule.md) | 2026-12-30 | Node.js detection, npm ranges, version files, Mise requests, JSON reader | Agreed in conversation. No EGM review | Implemented and [verified locally](nodejs-tool-rule.md#implementation-verification) |
 | [Tool version rules and evidence precedence](tool-version-rules.md) | 2026-12-30 | Tool rule registry, version formats, precedence, resolution, Mise requests | Author approved by Suchi Pragya | Implemented and [verified locally](tool-version-rules.md#implementation-verification) |

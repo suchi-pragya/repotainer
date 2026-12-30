@@ -156,7 +156,7 @@ class ScaffoldTests(unittest.TestCase):
 
     def test_rejects_invalid_requests_before_writes(self) -> None:
         cases: tuple[ToolRequests, ...] = (
-            (("go", "latest"),),
+            (("unknown", "latest"),),
             (("uv", "0.9.1"),),
             (("python", "3.13."),),
             (("python", "3.13"), ("python", "latest")),
