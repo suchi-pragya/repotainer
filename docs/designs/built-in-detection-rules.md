@@ -5,7 +5,7 @@
 - Review status: Author-approved design. All eight EGM review findings resolved.
 - Implementation state: Implemented and [verified locally](#implementation-verification).
 
-The [tool version rule registry](tool-version-rules.md#register-detection-and-version-policy-together) now owns the built-in tool definitions. `BUILTIN_RULES` remains the compiled detection view, and callers can still pass their own rules to `detect(inventory, rules)`. Shared version observations retain the declaring tool and source IDs.
+The [tool version rule registry](tool-version-rules.md#register-detection-and-version-policy-together) now owns the built-in tool definitions. `BUILTIN_RULES` remains the compiled detection view, and callers can still pass their own rules to `detect(inventory, rules)`. Shared version observations retain the declaring tool and source IDs. The registry has since gained the [Node.js tool rule](nodejs-tool-rule.md).
 
 ## Overview
 

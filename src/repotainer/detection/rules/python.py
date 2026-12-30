@@ -16,7 +16,7 @@ def _version_file(entry: InventoryEntry, reader: EntryReader) -> Evidence | None
     content = reader.read_text(entry)
     if content is None:
         return None
-    lines = filter(None, map(str.strip, content.splitlines()))
+    lines = filter(None, map(str.strip, content.removeprefix("\ufeff").splitlines()))
     version = next(lines, None)
     if version is not None and next(lines, None) is None:
         return Evidence(entry.relative_path, value=version)

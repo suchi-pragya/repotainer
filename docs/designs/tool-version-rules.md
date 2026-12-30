@@ -67,6 +67,8 @@ The registry compiles version selectors and extractors into ordinary detection r
 | [uv](../../src/repotainer/detection/rules/uv.py) | `uv.lock` | No version sources | Request `latest`. |
 | [Poetry](../../src/repotainer/detection/rules/poetry.py) | The `tool.poetry` table in `pyproject.toml` | No version sources | Detection only. |
 
+The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection.
+
 ### Pass source identity from detection to resolution
 
 ```mermaid
@@ -84,7 +86,7 @@ Extend the [evidence model](../../src/repotainer/detection/model.py) with an opt
 
 Reuse the existing inventory traversal and matched-entry readers. Python and Poetry can still share a single parse of the same `pyproject.toml`. Include the source pair in evidence equality and use it as the last sort key when path, field, and raw value match. The resolver consumes the completed detection result in memory and never opens repository files.
 
-Python extraction keeps the existing rules. A nonblank `project.requires-python` string or exactly one nonblank line in `.python-version` establishes Python presence and supplies a raw version declaration. If parsing later rejects that value, Python remains detected and resolution emits a warning. A missing field, blank or non-string requirement, or version file with zero or multiple nonblank lines yields no declaration and supplies no direct evidence of Python presence. File-read and TOML parse failures produce detection diagnostics and no declaration from the failed source. Other evidence, such as `uv.lock`, can still establish Python presence. [Current extraction behavior](repository-evidence-detection.md)
+Python extraction keeps the existing rules. A nonblank `project.requires-python` string or exactly one nonblank line in `.python-version` establishes Python presence and supplies a raw version declaration. A leading byte order mark in `.python-version` is ignored. If parsing later rejects that value, Python remains detected and resolution emits a warning. A missing field, blank or non-string requirement, or version file with zero or multiple nonblank lines yields no declaration and supplies no direct evidence of Python presence. File-read and TOML parse failures produce detection diagnostics and no declaration from the failed source. Other evidence, such as `uv.lock`, can still establish Python presence. [Current extraction behavior](repository-evidence-detection.md)
 
 ### Compare declarations and resolve by tier
 

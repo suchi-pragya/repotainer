@@ -133,6 +133,14 @@ class RepositoryTests(unittest.TestCase):
         for tool in ("uv", "unknown_latest", "unknown_number"):
             self.assertIn(f"Current Mise request: {tool!r} = custom request", result.stderr)
 
+    def test_existing_mise_preview_ignores_a_leading_byte_order_mark(self) -> None:
+        content = b'\xef\xbb\xbf[tools]\npython = "3.12"\n'
+        (self.root / "mise.toml").write_bytes(content)
+        result = self._invoke_dry_run(self.root)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Current Mise request: 'python' = \"3.12\"", result.stderr)
+        self.assertEqual((self.root / "mise.toml").read_bytes(), content)
+
     def test_dry_run_previews_fresh_project_for_explicit_and_default_path(self) -> None:
         (self.root / ".python-version").write_bytes(b"3.13.7\n")
         (self.root / "pyproject.toml").write_bytes(b'[project]\nrequires-python = ">=3.13,<3.14"\n')

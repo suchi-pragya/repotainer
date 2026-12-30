@@ -473,6 +473,19 @@ class DetectionTests(unittest.TestCase):
             result, DetectionResult((ToolEvidence("poetry", observations), ToolEvidence("python", observations)), ())
         )
 
+    def test_toml_ignores_one_leading_byte_order_mark(self) -> None:
+        manifest = b'[project]\nrequires-python = ">=3.12"\n[tool.poetry]\n'
+        self.write("plain/pyproject.toml", manifest)
+        self.write("marked/pyproject.toml", b"\xef\xbb\xbf" + manifest)
+        self.write("twice/pyproject.toml", b"\xef\xbb\xbf\xef\xbb\xbf" + manifest)
+        result = detect(self.inventory(), BUILTIN_RULES)
+
+        found = {tool.tool: {(item.path[0], item.field, item.value) for item in tool.evidence} for tool in result.tools}
+        poetry = {(name, ("tool", "poetry"), None) for name in ("plain", "marked")}
+        python = {(name, ("project", "requires-python"), ">=3.12") for name in ("plain", "marked")}
+        self.assertEqual(found, {"poetry": poetry, "python": python | poetry})
+        self.assertEqual(result.diagnostics, (Diagnostic(("twice", "pyproject.toml"), "toml", "invalid-toml"),))
+
     def test_builtins_extract_supported_declarations_and_report_content_failures(self) -> None:
         self.write("blank/.python-version", b" \n\t")
         self.write("multiple/.python-version", b"3.12\n\n3.13\n")
@@ -487,6 +500,8 @@ class DetectionTests(unittest.TestCase):
         digits = sys.get_int_max_str_digits() + 1
         self.write("integer-limit/pyproject.toml", b"number = " + b"1" * digits)
         self.write("nesting-limit/pyproject.toml", b"array = " + b"[" * 2000 + b"1" + b"]" * 2000)
+        self.write("marked/.python-version", b"\xef\xbb\xbf3.12\r\n")
+        self.write("marked-blank/.python-version", b"\xef\xbb\xbf\r\n")
         self.write("encoding/.python-version", b"\xff")
         self.write("encoding/pyproject.toml", b"\xff")
         self.write("valid/pyproject.toml", b'[project]\nrequires-python = " >=3.13 "\n')
@@ -499,6 +514,7 @@ class DetectionTests(unittest.TestCase):
                     ToolEvidence(
                         "python",
                         (
+                            Evidence(("marked", ".python-version"), value="3.12", source=("python", "version-file")),
                             Evidence(
                                 ("valid", "pyproject.toml"),
                                 ("project", "requires-python"),

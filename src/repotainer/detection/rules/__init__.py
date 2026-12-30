@@ -11,6 +11,7 @@ from repotainer.detection.model import (
     ToolDefinition,
     VersionSource,
 )
+from repotainer.detection.rules.node import NODE_TOOL
 from repotainer.detection.rules.poetry import POETRY_TOOL
 from repotainer.detection.rules.python import PYTHON_TOOL
 from repotainer.detection.rules.uv import UV_TOOL
@@ -63,5 +64,5 @@ class ToolRegistry:
         return self._tools.get(tool)
 
 
-BUILTIN_REGISTRY = ToolRegistry((PYTHON_TOOL, UV_TOOL, POETRY_TOOL))
+BUILTIN_REGISTRY = ToolRegistry((PYTHON_TOOL, UV_TOOL, POETRY_TOOL, NODE_TOOL))
 BUILTIN_RULES = BUILTIN_REGISTRY.rules

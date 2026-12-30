@@ -12,6 +12,7 @@ from repotainer.scanning.inventory import InventoryEntry
 type RelativePath = tuple[str, ...]
 type EntryKind = Literal["file", "directory"]
 type TomlValue = str | bool | int | float | date | datetime | time | Mapping[str, TomlValue] | tuple[TomlValue, ...]
+type JsonValue = str | bool | int | float | None | Mapping[str, JsonValue] | tuple[JsonValue, ...]
 
 LATEST = "latest"
 
@@ -60,6 +61,7 @@ class DetectionResult:
 class EntryReader(Protocol):
     def read_text(self, entry: InventoryEntry) -> str | None: ...
     def read_toml(self, entry: InventoryEntry) -> Mapping[str, TomlValue] | None: ...
+    def read_json(self, entry: InventoryEntry) -> Mapping[str, JsonValue] | None: ...
 
 
 type Evaluator = Callable[[InventoryEntry, EntryReader], Iterable[tuple[str, Evidence]]]

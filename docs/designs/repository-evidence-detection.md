@@ -126,6 +126,7 @@ Selector(
 Evaluator(entry: InventoryEntry, reader: EntryReader) -> Iterable[tuple[str, Evidence]]
 EntryReader.read_text(entry: InventoryEntry) -> str | None
 EntryReader.read_toml(entry: InventoryEntry) -> Mapping[str, TomlValue] | None
+EntryReader.read_json(entry: InventoryEntry) -> Mapping[str, JsonValue] | None
 DetectionResult(tools: tuple[ToolEvidence, ...], diagnostics: tuple[Diagnostic, ...])
 ToolEvidence(tool: str, evidence: tuple[Evidence, ...])
 Evidence(path: tuple[str, ...], field: tuple[str, ...] | None, value: str | None)
@@ -159,7 +160,9 @@ Evaluate all interested rules for one entry before moving to the next. A presenc
 
 The pre-open checks follow the scanner's [stable-tree assumption](repository-inventory.md#catalog-invariants). They detect changes visible when checked. The filesystem can still change between a check and an open. The detector makes no concurrent-mutation or atomic-snapshot guarantee.
 
-Read at most 1 MiB plus one byte from a matched file. A read of more than 1 MiB produces a size diagnostic and skips decoding or parsing. An exactly 1 MiB payload is eligible. Decode text as UTF-8 and parse TOML with the standard library. Use `too-large`, `invalid-utf8`, and `invalid-toml` for the corresponding failures and `read-error` for other filesystem failures. TOML that the Python parser cannot process within its integer conversion or nesting limits also produces `invalid-toml`. Share one bounded byte read for the current entry, and cache each requested reader's outcome, including failure, for that entry. Release the bytes and parsed contents when its last interested rule finishes. Retain only the observations and diagnostics needed for the result.
+Read at most 1 MiB plus one byte from a matched file. A read of more than 1 MiB produces a size diagnostic and skips decoding or parsing. An exactly 1 MiB payload is eligible. Decode text as UTF-8 and parse TOML with the standard library, ignoring one leading byte order mark. Use `too-large`, `invalid-utf8`, and `invalid-toml` for the corresponding failures and `read-error` for other filesystem failures. TOML that the Python parser cannot process within its integer conversion or nesting limits also produces `invalid-toml`. Share one bounded byte read for the current entry, and cache each requested reader's outcome, including failure, for that entry. Release the bytes and parsed contents when its last interested rule finishes. Retain only the observations and diagnostics needed for the result.
+
+The JSON reader was added with the [Node.js tool rule](nodejs-tool-rule.md#read-json-declarations). It uses the same bounded read, path checks, caching, and read-only values under the reader name `json`, with `invalid-json` and `expected-object` as its parse failures.
 
 ### Observation identity and ordering
 

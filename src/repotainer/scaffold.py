@@ -117,7 +117,7 @@ def existing_mise_tools(
             contents = stream.read(FILE_SIZE_LIMIT + 1)
         if len(contents) > FILE_SIZE_LIMIT:
             return None
-        tools = tomllib.loads(contents.decode()).get("tools", {})
+        tools = tomllib.loads(contents.decode("utf-8-sig")).get("tools", {})
     except OSError, UnicodeError, tomllib.TOMLDecodeError:
         return None
     if not isinstance(tools, dict):
