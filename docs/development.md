@@ -93,7 +93,7 @@ User documentation is an Astro content collection in [`website/src/content/docs/
 
 The home page demo repeats part of the version rules in [`playground-model.ts`](../website/src/components/homepage/playground-model.ts). Update it when those rules change.
 
-When adding a built-in detector, add it to the [supported-tools list](../website/data/config.ts), which feeds the documentation's Supported tools page. Record the evidence it reads and its version sources, from highest priority to lowest. Add its name to the README too.
+When adding a built-in detector, add it to the [supported-tools list](../website/data/config.ts), which feeds the documentation's Supported tools page. Record the evidence it reads. Add its version sources, in priority order, to [How versions are chosen](../website/src/content/docs/concepts/versions.mdx), and its name to the README.
 
 ## Publishing a package release
 

@@ -1,5 +1,8 @@
 ---
 import { SUPPORTED_TOOLS } from "@data/config";
+
+/** Splits on backticks, so every second part is code. */
+const parts = (source: string) => source.split("`");
 ---
 
 <div class="tools">
@@ -7,32 +10,20 @@ import { SUPPORTED_TOOLS } from "@data/config";
     <thead>
       <tr>
         <th scope="col">Tool</th>
-        <th scope="col">Found through</th>
-        <th scope="col">Version from</th>
+        <th scope="col">Detected from</th>
       </tr>
     </thead>
     <tbody>
       {
-        SUPPORTED_TOOLS.map(({ name, evidence, versions }) => (
+        SUPPORTED_TOOLS.map(({ name, evidence }) => (
           <tr id={name.toLowerCase().replace(".", "")}>
             <th scope="row">{name}</th>
-            <td data-label="Found through">
+            <td data-label="Detected from">
               <ul>
                 {evidence.map((source) => (
-                  <li>{source}</li>
+                  <li>{parts(source).map((part, index) => (index % 2 ? <code>{part}</code> : part))}</li>
                 ))}
               </ul>
-            </td>
-            <td data-label="Version from">
-              {versions.length > 0 ? (
-                <ol>
-                  {versions.map((source) => (
-                    <li>{source}</li>
-                  ))}
-                </ol>
-              ) : (
-                "Always latest"
-              )}
             </td>
           </tr>
         ))
@@ -43,7 +34,7 @@ import { SUPPORTED_TOOLS } from "@data/config";
 
 <style>
   .tools {
-    overflow: hidden;
+    overflow-x: auto;
     margin: var(--space-xl) 0;
     border: 1px solid var(--color-rule);
     border-radius: var(--radius-card);
@@ -52,21 +43,24 @@ import { SUPPORTED_TOOLS } from "@data/config";
 
   table {
     margin: 0;
-    table-layout: fixed;
   }
 
   th,
   td {
     padding: var(--space-md) var(--space-lg);
-    overflow-wrap: anywhere;
   }
 
-  th:first-child {
-    width: 22%;
+  tr > :first-child {
+    width: 30%;
+  }
+
+  code {
+    white-space: nowrap;
   }
 
   thead th {
     background: var(--color-paper-3);
+    color: var(--color-ink);
   }
 
   tbody tr:last-child > * {
@@ -78,16 +72,10 @@ import { SUPPORTED_TOOLS } from "@data/config";
     font-size: var(--text-md);
   }
 
-  ul,
-  ol {
+  ul {
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  ol:has(li + li) {
-    padding-left: 1.3em;
-    list-style: decimal;
   }
 
   @media (max-width: 40rem) {
@@ -104,8 +92,8 @@ import { SUPPORTED_TOOLS } from "@data/config";
     tbody th {
       display: block;
       border: 0;
-      padding: 0;
-      width: auto !important;
+      width: auto;
+      padding: 0 !important;
     }
 
     td {

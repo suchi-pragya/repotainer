@@ -57,7 +57,7 @@ To use another directory, pass its path, such as `uvx repotainer ./my-project`.
 
 ## Supported tools
 
-Repotainer detects Python, uv, Poetry, Node.js, and pnpm. The [supported tools](https://repotainer.suchipragya.dev/docs/reference/supported-tools) page lists the files it looks for and where each version comes from.
+Repotainer detects Python, uv, Poetry, Node.js, and pnpm. The [supported tools](https://repotainer.suchipragya.dev/docs/reference/supported-tools) page lists the files it looks for.
 
 ## Contributing
 

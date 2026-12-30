@@ -28,7 +28,15 @@ Warning: python: conflicting declarations; using the highest-priority evidence
   Set aside: .python-version = '3.12'
 ```
 
-The order for each tool is on the [supported tools](/docs/reference/supported-tools) page.
+These are the places a version can come from:
+
+| Tool | Highest priority | Then |
+| --- | --- | --- |
+| Python | `requires-python` or Poetry's `python` constraint | `.python-version` |
+| Node.js | `.nvmrc`, `.node-version`, or `devEngines.runtime` | `engines.node` |
+| pnpm | `devEngines.packageManager` | `packageManager`, and after that `engines.pnpm` |
+
+Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
 
 ## When you decide
 
