@@ -8,7 +8,13 @@ from repotainer.detection.model import (
     ToolDefinition,
     VersionSource,
 )
-from repotainer.detection.rules.python_versions import PYTHON_VERSIONS, parse_manifest, parse_pin, validate_request
+from repotainer.detection.rules.python_versions import (
+    PYTHON_VERSIONS,
+    parse_manifest,
+    parse_pin,
+    parse_poetry,
+    validate_request,
+)
 from repotainer.scanning.inventory import InventoryEntry
 
 
@@ -33,6 +39,17 @@ def _manifest(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
     return None
 
 
+def _poetry(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
+    value: object = reader.read_toml(entry)
+    for key in ("tool", "poetry", "dependencies"):
+        value = value.get(key) if isinstance(value, Mapping) else None
+    requirement = value.get("python") if isinstance(value, Mapping) else None
+    # "*" accepts every version, so it declares nothing to resolve.
+    if isinstance(requirement, str) and requirement.strip() not in {"", "*"}:
+        return Evidence(entry.relative_path, ("tool", "poetry", "dependencies", "python"), requirement)
+    return None
+
+
 PYTHON_TOOL = ToolDefinition(
     "python",
     "Python",
@@ -40,7 +57,10 @@ PYTHON_TOOL = ToolDefinition(
     installation=InstallationPolicy(
         validate_request,
         (
-            (VersionSource("requires-python", Selector(filename="pyproject.toml"), _manifest, parse_manifest),),
+            (
+                VersionSource("requires-python", Selector(filename="pyproject.toml"), _manifest, parse_manifest),
+                VersionSource("poetry-python", Selector(filename="pyproject.toml"), _poetry, parse_poetry),
+            ),
             (VersionSource("version-file", Selector(filename=".python-version"), _version_file, parse_pin),),
         ),
         PYTHON_VERSIONS,

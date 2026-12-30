@@ -3,7 +3,7 @@
 import re
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from repotainer.detection.model import LATEST, ParseFailure, VersionOperations
 
@@ -17,6 +17,11 @@ _PRE = rf"(a|b|rc)({_COMPONENT})"
 _PIN = re.compile(rf"({_COMPONENT})\.({_COMPONENT})(?:\.({_COMPONENT})(?:{_PRE})?)?")
 _OPERAND = re.compile(rf"([0-9]+(?:\.[0-9]+){{0,2}})(?:{_PRE})?", re.IGNORECASE)
 _CLAUSE = re.compile(r"(===|~=|==|!=|<=|>=|<|>)\s*(\S+)")
+# Poetry separates alternatives with "|" or "||" and clauses with commas or spaces.
+_POETRY_OR = re.compile(r"\s*\|\|?\s*")
+_POETRY_AND = re.compile(r"(?<!^)(?<![\^~=>< ,]) *(?<!-)[, ](?!-) *(?!,|$)")
+_POETRY_CLAUSE = re.compile(r"(\^|~=|~|==|=|!=|<>|<=|>=|<|>)?\s*v?([^\s*]+?)((?:\.\*)+)?", re.IGNORECASE)
+_POETRY_ANY = re.compile(r"v?[x*](?:\.[x*])*", re.IGNORECASE)
 # Recognize common PEP 440 forms outside the resolver's implemented subset.
 _KNOWN_VERSION = re.compile(
     r"v?(?:[0-9]+!)?[0-9]+(?:\.[0-9]+)*"
@@ -111,6 +116,16 @@ def _overlap(inputs: tuple[tuple[_Interval, ...], ...]) -> tuple[_Interval, ...]
             if interval.end is not None:
                 events[interval.end] -= 1
     return _sweep(sorted(events.items()), len(inputs))
+
+
+def _union(inputs: Iterable[tuple[_Interval, ...]]) -> tuple[_Interval, ...]:
+    events: defaultdict[Version, int] = defaultdict(int)
+    for intervals in inputs:
+        for interval in intervals:
+            events[interval.start] += 1
+            if interval.end is not None:
+                events[interval.end] -= 1
+    return _sweep(sorted(events.items()), 1)
 
 
 def _combine(constraints: tuple[_Constraint, ...]) -> _Constraint:
@@ -208,6 +223,68 @@ def parse_manifest(value: str) -> _Constraint | ParseFailure:
     return failure if failure is not None else _combine(tuple(constraints))
 
 
+def _poetry_upper(operator: str, parts: tuple[int, ...]) -> tuple[int, ...]:
+    """Return the first release past a caret or tilde range."""
+    if operator == "~":
+        return (parts[0] + 1,) if len(parts) == 1 else (parts[0], parts[1] + 1)
+    # A caret range ends where the leftmost nonzero component changes.
+    position = next((index for index, part in enumerate(parts) if part), len(parts) - 1)
+    return (*parts[:position], parts[position] + 1)
+
+
+def _parse_poetry_clause(clause: str) -> _Constraint | ParseFailure:
+    if _POETRY_ANY.fullmatch(clause):
+        return _Constraint((_Interval(),), False)
+    parsed = _POETRY_CLAUSE.fullmatch(clause)
+    if parsed is None:
+        return ParseFailure.INVALID
+    operator, release, wildcard = parsed.groups()
+    if operator == "<>":
+        # Poetry reads this as equality, which is unlikely to be what the author meant.
+        return ParseFailure.UNSUPPORTED
+    if operator in {None, "="}:
+        operator = "=="
+    if operator not in {"^", "~"}:
+        # Poetry ignores a wildcard after an ordering operator.
+        suffix = ".*" if wildcard and operator in {"==", "!="} else ""
+        return _parse_clause(f"{operator}{release}{suffix}")
+    lower = ParseFailure.INVALID if wildcard else _parse_clause(f">={release}")
+    if isinstance(lower, ParseFailure):
+        return lower
+    start = lower.intervals[0].start
+    try:
+        end = _version(_poetry_upper(operator, start[: release.count(".") + 1]), 0)
+    except ValueError:
+        return ParseFailure.UNSUPPORTED
+    return replace(lower, intervals=(_Interval(start, end),))
+
+
+def parse_poetry(value: str) -> _Constraint | ParseFailure:
+    """Parse the Python constraint of a Poetry project."""
+    alternatives = []
+    failure = None
+    for alternative in _POETRY_OR.split(value.strip()):
+        clauses = []
+        for clause in _POETRY_AND.split(alternative.rstrip(",").rstrip()):
+            parsed = _parse_poetry_clause(clause)
+            if parsed == ParseFailure.INVALID:
+                return ParseFailure.INVALID
+            if parsed == ParseFailure.UNSUPPORTED:
+                failure = parsed
+            else:
+                assert isinstance(parsed, _Constraint)
+                clauses.append(parsed)
+        alternatives.append(_combine(tuple(clauses)))
+    if failure is not None:
+        return failure
+    return _Constraint(
+        _union(item.intervals for item in alternatives),
+        # An alternative without a lower bound leaves the whole union without one.
+        all(item.anchored for item in alternatives),
+        any(item.admits_prereleases for item in alternatives),
+    )
+
+
 def _stable(intervals: tuple[_Interval, ...]) -> tuple[_Interval, ...]:
     """Project each interval onto finals and join adjacent projected regions."""
     result: list[_Interval] = []
@@ -227,7 +304,7 @@ def _intersection(constraints: tuple[_Constraint, ...]) -> _Constraint | None:
     # Keep the original boundaries on each declaration so a tier retry can
     # recompute prerelease admission from only its retained evidence.
     if not result.admits_prereleases:
-        result = _Constraint(_stable(result.intervals), result.anchored)
+        result = replace(result, intervals=_stable(result.intervals))
     return result if result.intervals else None
 
 

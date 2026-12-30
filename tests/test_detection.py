@@ -473,6 +473,34 @@ class DetectionTests(unittest.TestCase):
             result, DetectionResult((ToolEvidence("poetry", observations), ToolEvidence("python", observations)), ())
         )
 
+    def test_extracts_the_poetry_python_constraint_with_one_parse(self) -> None:
+        self.write("pyproject.toml", b'[tool.poetry.dependencies]\npython = "^3.11"\n')
+        inventory = self.inventory()
+        with patch("repotainer.detection.readers.tomllib.loads", wraps=tomllib.loads) as parse:
+            result = detect(inventory, BUILTIN_RULES)
+
+        parse.assert_called_once()
+        presence = Evidence(("pyproject.toml",), ("tool", "poetry"))
+        constraint = Evidence(
+            ("pyproject.toml",), ("tool", "poetry", "dependencies", "python"), "^3.11", ("python", "poetry-python")
+        )
+        self.assertEqual(
+            result,
+            DetectionResult((ToolEvidence("poetry", (presence,)), ToolEvidence("python", (presence, constraint))), ()),
+        )
+
+    def test_omits_poetry_python_values_that_declare_no_version(self) -> None:
+        values = (b'" "', b'"*"', b"3.11", b'{version = "^3.11"}', b'["^3.11"]')
+        for index, value in enumerate(values):
+            self.write(f"{index}/pyproject.toml", b"[tool.poetry.dependencies]\npython = " + value + b"\n")
+        self.write("absent/pyproject.toml", b'[tool.poetry.dependencies]\nrequests = "*"\n')
+        self.write("wrong-type/pyproject.toml", b"[tool.poetry]\ndependencies = true\n")
+        result = detect(self.inventory(), BUILTIN_RULES)
+
+        python = next(tool for tool in result.tools if tool.tool == "python")
+        self.assertEqual(len(python.evidence), len(values) + 2)
+        self.assertEqual({item.field for item in python.evidence}, {("tool", "poetry")})
+
     def test_poetry_lockfile_contributes_python_evidence_without_being_opened(self) -> None:
         self.write("poetry.lock", b"\xff")
         inventory = self.inventory()

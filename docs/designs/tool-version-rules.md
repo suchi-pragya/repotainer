@@ -63,11 +63,11 @@ The registry compiles version selectors and extractors into ordinary detection r
 
 | Rule module and display label | Presence evidence | Version sources and formats | Installation policy |
 | --- | --- | --- | --- |
-| [Python](../../src/repotainer/detection/rules/python.py) | Extracted Python version declarations and shared observations from uv and Poetry | Tier 1 uses the supported PEP 440 specifier syntax for `pyproject.toml` → `project.requires-python`. Tier 2 uses exact releases, including supported prereleases, and numeric minor series from `.python-version`. | Resolve Python requests and fall back to `latest`. |
+| [Python](../../src/repotainer/detection/rules/python.py) | Extracted Python version declarations and shared observations from uv and Poetry | Tier 1 uses the supported PEP 440 specifier syntax for `pyproject.toml` → `project.requires-python`, and [Poetry's syntax](#read-poetrys-python-constraint) for `tool.poetry.dependencies.python`. Tier 2 uses exact releases, including supported prereleases, and numeric minor series from `.python-version`. | Resolve Python requests and fall back to `latest`. |
 | [uv](../../src/repotainer/detection/rules/uv.py) | `uv.lock` | No version sources | Request `latest`. |
 | [Poetry](../../src/repotainer/detection/rules/poetry.py) | The `tool.poetry` table in `pyproject.toml`, or `poetry.lock` | No version sources | Request `latest`. |
 
-Poetry was detection-only when this design was first implemented. Rajesh approved the lockfile indicator and the `latest` request on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it. Python constraints under `tool.poetry.dependencies` are not read.
+Poetry was detection-only when this design was first implemented. Rajesh approved the lockfile indicator and the `latest` request on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it.
 
 The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection.
 
@@ -88,7 +88,7 @@ Extend the [evidence model](../../src/repotainer/detection/model.py) with an opt
 
 Reuse the existing inventory traversal and matched-entry readers. Python and Poetry can still share a single parse of the same `pyproject.toml`. Include the source pair in evidence equality and use it as the last sort key when path, field, and raw value match. The resolver consumes the completed detection result in memory and never opens repository files.
 
-Python extraction keeps the existing rules. A nonblank `project.requires-python` string or exactly one nonblank line in `.python-version` establishes Python presence and supplies a raw version declaration. A leading byte order mark in `.python-version` is ignored. If parsing later rejects that value, Python remains detected and resolution emits a warning. A missing field, blank or non-string requirement, or version file with zero or multiple nonblank lines yields no declaration and supplies no direct evidence of Python presence. File-read and TOML parse failures produce detection diagnostics and no declaration from the failed source. Other evidence, such as `uv.lock`, can still establish Python presence. [Current extraction behavior](repository-evidence-detection.md)
+Python extraction keeps the existing rules. A nonblank `project.requires-python` string or exactly one nonblank line in `.python-version` establishes Python presence and supplies a raw version declaration. A leading byte order mark in `.python-version` is ignored. If parsing later rejects that value, Python remains detected and resolution emits a warning. The `tool.poetry.dependencies.python` string is extracted the same way, except that `*` declares nothing. A missing field, blank or non-string requirement, or version file with zero or multiple nonblank lines yields no declaration and supplies no direct evidence of Python presence. File-read and TOML parse failures produce detection diagnostics and no declaration from the failed source. Other evidence, such as `uv.lock`, can still establish Python presence. [Current extraction behavior](repository-evidence-detection.md)
 
 ### Compare declarations and resolve by tier
 
@@ -116,6 +116,26 @@ Preserve a compatible exact pin first. For stable-only evidence, use the existin
 | `requires-python = "==3.15.0rc1"` | Exact `3.15.0rc1`, including in generated TOML. |
 | `requires-python = ">=3.15.0rc1,<3.15.0rc3,!=3.15.0rc1"` | Exact `3.15.0rc2`. |
 | `requires-python = ">=3.15.0rc1,<3.15.0"` | Explain that the final upper bound excludes these prereleases and fall back to `latest`. |
+
+### Read Poetry's Python constraint
+
+Older Poetry projects declare their Python range in `tool.poetry.dependencies.python` instead of `project.requires-python`. Rajesh asked on 2026-12-30 for Repotainer to read it. The Python rule registers it as the version source `poetry-python` in tier 1, because both fields state which versions the project supports. A project can set both. Poetry then requires its own range to lie within `requires-python`, and the existing intersection gives the narrower range. If the two conflict, neither outranks the other and the user must decide. [Poetry's Python setting](https://python-poetry.org/docs/pyproject/#dependencies-and-dependency-groups)
+
+Only a string is read. Poetry's schema defines this field as a string, and Poetry 2.4.3 locks a `{version = "^3.11"}` table as `*`.
+
+| Form | Meaning |
+| --- | --- |
+| `^3.11` | `>=3.11,<4.0` |
+| `~3.11` and `~3.11.2` | `>=3.11,<3.12` and `>=3.11.2,<3.12` |
+| `~3` | `>=3,<4` |
+| `3.11` and `=3.11` | Exactly `3.11.0` |
+| `3.11.*` | Any `3.11` release |
+| `>=3.11,<3.13` and `>=3.11 <3.13` | Both clauses apply |
+| `~3.9 \|\| ~3.11` and `~3.9 \| ~3.11` | Either alternative applies |
+
+Other comparisons follow the supported `requires-python` subset, including its prerelease rules. `<>` is unsupported because Poetry reads it as equality. A few unusual forms that Poetry accepts are reported as invalid or unsupported, such as `~=3` and `^3.13rc1`.
+
+The request follows the same selection as `requires-python`, so `^3.8` gives `3.8`. Repotainer does not check whether the requested tools work together. The newest Poetry needs Python 3.10 or later, so a project that resolves to an older Python fails when Mise installs Poetry, and the developer chooses compatible versions. Rajesh decided this on 2026-12-30 because compatibility rules between tools and releases could not be kept up to date.
 
 ### Bound Python intersection work
 
@@ -219,6 +239,8 @@ Verified on 2026-12-30 in the working tree based on `f272458d`, using Python 3.1
 
 The final suite covers the test-only tool registration through generated `mise.toml`, shared source ownership, stable and prerelease request selection, bounded intersection work, unattended conflicts before destination inspection, and TOML round-tripping. A separate comparison of 3,000 generated stable numeric cases matched the previous resolver's requests and choices. Ruff lint and formatting, `ty check`, Markdown lint, and local link and heading checks passed. No Dev Container or Mise installation was run.
 
-The Poetry lockfile indicator and `latest` request were added later on 2026-12-30. The full suite ran 125 tests, with the Windows junction test skipped on Linux, and all others passed. Dry runs on projects created with Poetry 2.4.3 requested Poetry for a manifest with only a `project` table plus `poetry.lock`, for a `tool.poetry` table, and for a lockfile alone. Mise 2026.12.22 lists `poetry` in its registry. Installing it through Mise was not tested.
+The Poetry lockfile indicator and `latest` request were added later on 2026-12-30. The full suite ran 125 tests, with the Windows junction test skipped on Linux, and all others passed. Dry runs on projects created with Poetry 2.4.3 requested Poetry for a manifest with only a `project` table plus `poetry.lock`, for a `tool.poetry` table, and for a lockfile alone. Mise 2026.12.22 lists `poetry` in its registry. A local run then installed Poetry 2.5.4 and Python 3.12.16 through Mise from the requests Repotainer proposed for a sample project.
+
+Poetry's Python constraint was added later on 2026-12-30. The full suite ran 130 tests, with the Windows junction test skipped on Linux, and all others passed. The parser was compared with Poetry 2.4.3 on 20,000 generated constraints, checking which of 220 final releases each one allows. The 12,943 constraints that both accept gave identical results. About 2,500 constraints that Poetry accepts were reported as invalid or unsupported, mainly prerelease, local, and four-part versions. About 1,000 that Poetry rejects were accepted, mainly those with a wildcard after `~=` or a repeated wildcard. In separate Mise 2026.12.16 installs on Linux with the Python version set by hand, Poetry 2.5.4 installed on Python 3.10.22 but failed to install on Python 3.9.25, and Mise rejected Python 3.8.20 for lacking GitHub artifact attestations before attempting Poetry.
 
 *Drafted with EGM*

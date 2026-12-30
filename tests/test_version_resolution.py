@@ -24,6 +24,15 @@ def requirement(value: str, *directory: str) -> Evidence:
     )
 
 
+def poetry(value: str, *directory: str) -> Evidence:
+    return Evidence(
+        (*directory, "pyproject.toml"),
+        ("tool", "poetry", "dependencies", "python"),
+        value,
+        ("python", "poetry-python"),
+    )
+
+
 def resolve_builtin(evidence: ToolEvidence) -> VersionResolution:
     tool = BUILTIN_REGISTRY.get(evidence.tool)
     assert tool is not None and tool.installation is not None
@@ -61,6 +70,63 @@ class VersionResolutionTests(unittest.TestCase):
                 self.assertEqual(result.request, expected)
                 self.assertEqual(result.diagnostics, ())
                 self.assertEqual(result.conflict, ())
+
+    def test_resolves_poetry_constraints(self) -> None:
+        cases = (
+            ((poetry("^3.11"),), "3.11"),
+            ((poetry("^3.11.2"),), "3.11"),
+            ((poetry("~3.12"),), "3.12"),
+            ((poetry("~3.12.4"),), "3.12"),
+            ((poetry("~3"), pin("3.13")), "3.13"),
+            ((poetry("3.12.4"),), "3.12.4"),
+            ((poetry("3.12"),), "3.12.0"),
+            ((poetry("=3.12.4"),), "3.12.4"),
+            ((poetry("3.12.*"),), "3.12"),
+            ((poetry(">=3.11,<3.13"),), "3.11"),
+            ((poetry(">= 3.11 < 3.13,"),), "3.11"),
+            ((poetry(">=3.11.*"),), "3.11"),
+            ((poetry("<3.13"),), "3.12"),
+            ((poetry("^3.11,!=3.11.*"),), "3.12"),
+            ((poetry("~3.13 || ~3.11"),), "3.11"),
+            ((poetry("~3.11 | ~3.12"), pin("3.12.4")), "3.12.4"),
+            ((poetry("<3.12 || ~3.13"),), "3.13"),
+            ((poetry("^3.13.0rc1"),), "3.13.0"),
+            ((poetry("^3.8"),), "3.8"),
+            ((poetry("~2.7 || ^3.6"),), "2.7"),
+            ((poetry("^3.8"), requirement(">=3.8")), "3.8"),
+            ((poetry("~3.8"),), "3.8"),
+            ((poetry("^3.8"), pin("3.9.2")), "3.9.2"),
+            ((poetry("<3.9"),), "3.8"),
+            # Poetry requires its own constraint to be a subset of requires-python.
+            ((poetry(">=3.12,<3.14"), requirement(">=3.10")), "3.12"),
+        )
+        for evidence, expected in cases:
+            with self.subTest(evidence=evidence):
+                result = resolve_builtin(ToolEvidence("python", evidence))
+                self.assertEqual(result.request, expected)
+                self.assertEqual(result.diagnostics, ())
+                self.assertEqual(result.conflict, ())
+
+    def test_reports_unusable_poetry_constraints(self) -> None:
+        cases = {
+            "invalid": ("foo", "3.x", "^3.11.*", "^", "^3.11 ||", "3.10 - 3.12"),
+            "unsupported": ("<>3.9", "^3.13rc1", "3.11-dev", "^3.11.2.1", "^3.11 || 3.9.0.post1"),
+        }
+        for kind, values in cases.items():
+            for value in values:
+                with self.subTest(value=value):
+                    result = resolve_builtin(ToolEvidence("python", (poetry(value), pin("3.12"))))
+                    self.assertEqual(result.request, "3.12")
+                    self.assertTrue(result.diagnostics[0].message.startswith(f"{kind} version declaration"))
+
+    def test_poetry_constraint_ranks_with_the_manifest(self) -> None:
+        set_aside = resolve_builtin(ToolEvidence("python", (poetry("~3.12"), pin("3.13"))))
+        self.assertEqual(set_aside.request, "3.12")
+        self.assertEqual(set_aside.diagnostics[0].ignored, (pin("3.13"),))
+
+        conflict = resolve_builtin(ToolEvidence("python", (poetry("~3.11", "old"), requirement(">=3.12", "new"))))
+        self.assertIsNone(conflict.request)
+        self.assertEqual([choice.request for choice in conflict.choices], ["3.12", "3.11"])
 
     def test_prerelease_selection(self) -> None:
         rc_range = requirement(">=3.15.0rc1,<3.16")

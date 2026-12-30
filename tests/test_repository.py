@@ -248,6 +248,7 @@ class RepositoryTests(unittest.TestCase):
         fixtures = {
             "table": ({"pyproject.toml": "[tool.poetry]\n"}, "latest"),
             "lockfile": ({"poetry.lock": ""}, "latest"),
+            "constraint": ({"pyproject.toml": '[tool.poetry.dependencies]\npython = ">=3.11,<3.13"\n'}, "3.11"),
             "standard-manifest": (
                 {"pyproject.toml": '[project]\nrequires-python = ">=3.12,<3.13"\n', "poetry.lock": ""},
                 "3.12",

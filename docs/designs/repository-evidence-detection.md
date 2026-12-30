@@ -172,7 +172,7 @@ Within a tool group, merge exact duplicates of `(path, field, value)`. Different
 
 | Rule | Selectors and extraction |
 | --- | --- |
-| Python runtime | Match regular files named `.python-version` or `pyproject.toml`. For a version file, strip whitespace from each line and retain the text only if exactly one line remains nonblank. For a manifest, retain the string at `("project", "requires-python")` when it contains non-whitespace text. Preserve the extracted TOML string. Both sources contribute independently to `python`. |
+| Python runtime | Match regular files named `.python-version` or `pyproject.toml`. For a version file, strip whitespace from each line and retain the text only if exactly one line remains nonblank. For a manifest, retain the string at `("project", "requires-python")` when it contains non-whitespace text. Preserve the extracted TOML string. Both sources contribute independently to `python`. Since 2026-12-30, the string at `("tool", "poetry", "dependencies", "python")` contributes too, unless it is blank or `*`. |
 | uv workflow | Match a regular file named `uv.lock`. Emit path-only evidence for `uv`. |
 | Poetry workflow | Match a regular file named `pyproject.toml`. Emit evidence for `poetry` with field `("tool", "poetry")` and no value when that field is a TOML table. Reuse the same TOML result if the Python rule requested it. |
 | Poetry lockfile | Match a regular file named `poetry.lock`. Emit path-only evidence for `poetry`. Added on 2026-12-30 because a Poetry 2 manifest can omit `tool.poetry`. |
