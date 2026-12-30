@@ -1,0 +1,295 @@
+---
+import type { MarkdownHeading } from "astro";
+import DocsNav from "@/components/docs/DocsNav.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { docUrl, getDocSections } from "@/lib/docs";
+
+interface Props {
+  id: string;
+  title: string;
+  description: string;
+  headings: MarkdownHeading[];
+}
+
+const { id, title, description, headings } = Astro.props;
+const sections = headings.filter(({ depth }) => depth === 2 || depth === 3);
+const pages = (await getDocSections()).flatMap((section) => section.pages);
+const position = pages.findIndex((page) => page.id === id);
+const previous = pages[position - 1];
+const next = pages[position + 1];
+---
+
+<BaseLayout title={title} description={description}>
+  <div class="docs container">
+    <nav class="sidebar" aria-label="Documentation">
+      <DocsNav current={id} />
+    </nav>
+
+    <article>
+      <details class="menu">
+        <summary>All documentation pages</summary>
+        <DocsNav current={id} />
+      </details>
+
+      {
+        sections.length > 1 && (
+          <details class="menu">
+            <summary>On this page</summary>
+            <ul>
+              {sections.map((heading) => (
+                <li class:list={{ sub: heading.depth === 3 }}>
+                  <a href={`#${heading.slug}`}>{heading.text}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )
+      }
+
+      <header>
+        <h1>{title}</h1>
+        <p class="lead">{description}</p>
+      </header>
+      <div class="prose">
+        <slot />
+      </div>
+
+      <nav class="pager" aria-label="More documentation">
+        {
+          previous && (
+            <a href={docUrl(previous.id)} rel="prev">
+              <span>Previous</span>
+              {previous.data.title}
+            </a>
+          )
+        }
+        {
+          next && (
+            <a href={docUrl(next.id)} rel="next" class="next">
+              <span>Next</span>
+              {next.data.title}
+            </a>
+          )
+        }
+      </nav>
+    </article>
+
+    {
+      sections.length > 1 && (
+        <nav class="toc" aria-labelledby="contents-title">
+          <p id="contents-title">On this page</p>
+          <ul>
+            {
+              sections.map((heading) => (
+                <li class:list={{ sub: heading.depth === 3 }}>
+                  <a href={`#${heading.slug}`}>{heading.text}</a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      )
+    }
+  </div>
+</BaseLayout>
+
+<script>
+  let observer: IntersectionObserver | undefined;
+
+  /* Marks the section being read in "On this page" */
+  function trackSections() {
+    observer?.disconnect();
+    const links = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
+    if (links.length === 0) return;
+
+    observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.find(({ isIntersecting }) => isIntersecting);
+        if (!entry) return;
+        for (const link of links) {
+          if (link.hash === `#${entry.target.id}`) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
+        }
+      },
+      { rootMargin: "-64px 0px -70% 0px" },
+    );
+    for (const heading of document.querySelectorAll(".prose :is(h2, h3)")) observer.observe(heading);
+  }
+
+  document.addEventListener("astro:page-load", trackSections);
+</script>
+
+<style>
+  .docs {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 46rem) 12rem;
+    justify-content: space-between;
+    gap: var(--space-2xl);
+  }
+
+  .sidebar,
+  .toc {
+    position: sticky;
+    top: var(--header-height);
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    padding-block: var(--space-xl);
+  }
+
+  .sidebar {
+    margin-left: calc(-1 * var(--space-sm));
+    padding-right: var(--space-lg);
+  }
+
+  article {
+    min-width: 0;
+    padding-block: var(--space-2xl) var(--space-3xl);
+  }
+
+  header {
+    margin-bottom: var(--space-2xl);
+  }
+
+  h1 {
+    font-size: clamp(1.875rem, 1.8vw + 1rem, 2.625rem);
+    text-wrap: balance;
+  }
+
+  .lead {
+    margin-top: var(--space-md);
+    color: var(--color-ink-3);
+  }
+
+  .menu {
+    display: none;
+  }
+
+  .toc {
+    font-size: var(--text-sm);
+  }
+
+  .toc p {
+    margin-bottom: var(--space-sm);
+    font-weight: 500;
+  }
+
+  .toc ul,
+  .menu > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .toc li {
+    border-left: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .toc a {
+    display: block;
+    border-left: 2px solid transparent;
+    padding: var(--space-2xs) var(--space-sm);
+    color: var(--color-ink-3);
+    line-height: 1.4;
+    text-decoration: none;
+  }
+
+  .sub a {
+    padding-left: var(--space-lg) !important;
+  }
+
+  .toc a:is(:hover, [aria-current]) {
+    color: var(--color-ink);
+  }
+
+  .toc a[aria-current] {
+    border-left-color: var(--color-brand);
+  }
+
+  .pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+    margin-top: var(--space-3xl);
+  }
+
+  .pager a {
+    display: grid;
+    gap: var(--space-2xs);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    padding: var(--space-md) var(--space-lg);
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color var(--dur-short) var(--ease-out);
+  }
+
+  .pager a:hover {
+    border-color: var(--color-rule-2);
+  }
+
+  .pager .next {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .pager span {
+    color: var(--color-ink-3);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  @media (max-width: 80rem) {
+    .docs {
+      grid-template-columns: 16rem minmax(0, 1fr);
+    }
+
+    .toc {
+      display: none;
+    }
+  }
+
+  @media (max-width: 60rem) {
+    .docs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+      display: none;
+    }
+
+    article {
+      padding-block: var(--space-lg) var(--space-2xl);
+    }
+
+    header {
+      margin-block: var(--space-xl);
+    }
+
+    .menu {
+      display: block;
+      margin-bottom: var(--space-xs);
+      border: var(--rule-hair) solid var(--color-rule);
+      border-radius: var(--radius-input);
+      padding-inline: var(--space-md);
+    }
+
+    .menu[open] {
+      padding-bottom: var(--space-md);
+    }
+
+    .menu > ul a {
+      display: flex;
+      min-height: 44px;
+      align-items: center;
+      color: var(--color-ink-2);
+      text-decoration: none;
+    }
+
+    summary {
+      display: list-item;
+      padding-block: var(--space-sm);
+      font-weight: 500;
+      cursor: pointer;
+    }
+  }
+</style>

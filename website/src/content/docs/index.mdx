@@ -1,0 +1,33 @@
+---
+title: What is Repotainer?
+description: Repotainer reads the files in a project and writes the development environment they describe.
+order: 1
+---
+
+import PageCards from "@/components/docs/PageCards.astro"
+
+Most projects already say what they need. A lockfile shows which package manager you use, and a version file shows which runtime. A new contributor still has to find those files, install each tool, and hope the versions match.
+
+Repotainer does that reading for you. Run it once in a project, and it writes a **dev container**: a container with your project's tools installed, which your editor opens as if it were your own machine.
+
+```bash
+uvx repotainer
+```
+
+## What you get
+
+Repotainer adds four small files to your project. Commit them, and anyone with Docker and VS Code can open the project with its tools in place. They do not need Repotainer, and nothing about the project gets installed directly on their computer.
+
+## When it helps
+
+- You are cloning a project and do not want to install its tools one by one.
+- You maintain a project and want contributors to start from the same setup.
+- You move between projects that need different versions of the same tool.
+
+## What it leaves to you
+
+Repotainer sets up tools, not your application. It does not install your project's dependencies, start databases, or change your code. It never runs anything from your project. It only reads files.
+
+## Where to go next
+
+<PageCards pages={["getting-started", "guides/existing-setup", "concepts/versions", "reference/supported-tools"]} />

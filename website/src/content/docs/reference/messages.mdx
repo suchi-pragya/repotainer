@@ -1,0 +1,43 @@
+---
+title: Warnings and errors
+description: What Repotainer's messages mean and what to do about them.
+order: 4
+---
+
+A warning means Repotainer made a choice you may want to check. An error means it stopped.
+
+## Nothing was detected
+
+**`No tool evidence found.`** No file it recognizes was in the directory. Check that you ran it in the right place, that the file is on the [supported tools](/docs/reference/supported-tools) page, and that `.gitignore` does not exclude it.
+
+A `pyproject.toml` without a Python version, uv, or Poetry also gives this result. Add `requires-python` to it.
+
+## Version warnings
+
+**`conflicting declarations; using the highest-priority evidence`** Two files disagree, and one counts for more. The files that lost are listed after `Set aside`. Update them if they are out of date.
+
+**`invalid version declaration`** or **`unsupported version declaration`** The version is written in a way Repotainer cannot use. It is ignored, and other declarations are used if there are any.
+
+**`using "latest" because no usable version declarations remain`** Every declaration was ignored. Correct one of them, or set the version in `mise.toml`.
+
+## Errors
+
+**`Version selection requires terminals on stdin and stderr.`** Two files conflict and Repotainer needs you to choose, but it is running somewhere you cannot type. Run it in a terminal, or change the files so they agree.
+
+**`Scaffold conflicts. No files created.`** Something that is not a regular file is in the way, such as a symbolic link named `mise.toml`. The paths are listed below the message. Move them and run it again.
+
+**`Scaffold generation failed at …`** A file could not be written, often because of permissions or a full disk. The lines after it say whether earlier changes were undone and where any backup is.
+
+**`expected a directory, got a file or another unsupported path type`** The path points to a file or a symbolic link. Pass the real directory.
+
+## A file could not be read
+
+Lines such as `package.json (json): invalid-json` appear in the list of evidence. Repotainer skips that file and carries on.
+
+| Reason | What it means |
+| --- | --- |
+| `invalid-json`, `invalid-toml` | The file has a syntax error |
+| `invalid-utf8` | The file is not saved as UTF-8 text |
+| `expected-object` | The JSON file does not contain an object at the top level |
+| `too-large` | The file is larger than 1 MB |
+| `missing`, `rejected-path` | The file changed or moved during the scan |

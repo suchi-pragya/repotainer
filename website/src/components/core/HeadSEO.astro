@@ -4,12 +4,8 @@ import { getImage } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
 
 import "@/styles/global.css";
-// Supports weights 100-900
-import "@fontsource-variable/inter/wght.css";
-// Supports weights 300-700
-import "@fontsource-variable/space-grotesk/wght.css";
-// Supports weights 100-800
-import "@fontsource-variable/jetbrains-mono/wght.css";
+import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/geist-mono/wght.css";
 
 import { SITE } from "@data/config";
 import type { HeadSEOProps } from "@/lib/types";
@@ -67,7 +63,7 @@ if (typeof image === "object" && "src" in image) {
 ---
 
 <!-- Global Metadata -->
-<title>{title}</title>
+<title>{title === SITE.title ? title : `${title} | ${SITE.title}`}</title>
 <meta name="description" content={description} />
 <meta name="author" content={SITE.author} />
 <meta name="viewport" content="width=device-width, initial-scale=1" />

@@ -10,20 +10,19 @@ import CodeCopyButton from "@/components/core/CodeCopyButton.astro";
 const { title, description, image, imageAlt, contentType } = Astro.props as BaseLayoutProps;
 ---
 
-<html lang=`${SITE.lang ?? "en"}`>
+<html class="overflow-x-clip" lang=`${SITE.lang ?? "en"}`>
   <head>
     <HeadSEO title={title} description={description} image={image} imageAlt={imageAlt} contentType={contentType} />
     <ClientRouter />
   </head>
 
-  <body class="relative flex min-h-screen flex-col">
+  <body class="relative flex overflow-x-clip min-h-screen flex-col">
     <a
       href="#main-content"
       class="sr-only fixed top-4 left-4 z-100 rounded-md bg-foreground-0 px-4 py-3 text-sm font-medium text-background-0 focus:not-sr-only"
     >
       Skip to content
     </a>
-    <div aria-hidden="true" class="site-page-rails"></div>
     <Header />
     <div class="flex flex-1">
       <main id="main-content" class="flex h-full w-full justify-center" tabindex="-1">

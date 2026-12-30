@@ -89,7 +89,11 @@ mise run website:dev
 
 Run `pnpm --dir website build` for a production build. To deploy, run [Publish website](../.github/workflows/website.yml) manually on `main`. GitHub Pages uses GitHub Actions as its publishing source. The workflow reads the Pages origin and base path from GitHub and applies them at build time.
 
-When adding a built-in detector, update the landing page’s [supported-tools list](../website/data/config.ts) to reflect the evidence it reads.
+User documentation is an Astro content collection in [`website/src/content/docs/`](../website/src/content/docs/). Each MDX file becomes a page, its folder chooses the menu section, and `order` in its frontmatter sets its position. A new folder also needs a title in [`src/lib/docs.ts`](../website/src/lib/docs.ts).
+
+The home page demo repeats part of the version rules in [`playground-model.ts`](../website/src/components/homepage/playground-model.ts). Update it when those rules change.
+
+When adding a built-in detector, add it to the [supported-tools list](../website/data/config.ts), which feeds the documentation's Supported tools page. Record the evidence it reads and its version sources, from highest priority to lowest. Add its name to the README too.
 
 ## Publishing a package release
 

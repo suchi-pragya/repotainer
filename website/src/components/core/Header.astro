@@ -1,15 +1,90 @@
 ---
 import { SITE } from "@data/config";
-import AnimatedText from "@/components/common/AnimatedText.tsx";
+import Logo from "@/components/core/Logo.astro";
 import { ModeToggle } from "@/components/core/ModeToggle";
+import { buttonVariants } from "@/components/ui/button";
 import { withBase } from "@/lib/utils";
+
+const docs = withBase("/docs");
+const inDocs = Astro.url.pathname.startsWith(docs);
 ---
 
-<header data-header-shell class="sticky top-0 z-80 border-b border-border bg-background-0/90 backdrop-blur-xl">
-  <div class="site-grid-frame flex min-h-16 items-center justify-between px-5 lg:px-8">
-    <a href={withBase("/")} class="font-mono text-base md:text-lg" aria-label="Repotainer home">
-      <AnimatedText client:load text={SITE.title.toLowerCase()} className="text-accent-1" auto={true} hover={true} />
+<header data-header-shell class="site-header container">
+  <div class="bar">
+    <a href={withBase("/")} class="wordmark" aria-label="Repotainer home">
+      <Logo size={26} />
+      <span>{SITE.title}</span>
     </a>
-    <ModeToggle client:load className="size-10 border-0 hover:bg-transparent hover:text-foreground-0" />
+    <nav aria-label="Site">
+      <a href={withBase("/#how")} class="link wide">How it works</a>
+      <a href={docs} class="link" aria-current={inDocs ? "true" : undefined}>Docs</a>
+      <a href={SITE.repo} class="link wide">GitHub</a>
+      <ModeToggle client:load className="size-9 pointer-coarse:size-11" />
+      <a href={withBase("/docs/getting-started")} class={buttonVariants({ className: "wide px-4" })}>Get started</a>
+    </nav>
   </div>
 </header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: var(--space-sm);
+    z-index: var(--z-sticky-nav);
+  }
+
+  .bar,
+  nav,
+  .link,
+  .wordmark {
+    display: flex;
+    align-items: center;
+  }
+
+  .bar {
+    min-height: 3.5rem;
+    justify-content: space-between;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    padding-inline: var(--space-md) var(--space-sm);
+    background: color-mix(in oklab, var(--color-paper-2) 82%, transparent);
+    backdrop-filter: blur(16px);
+  }
+
+  nav {
+    gap: var(--space-2xs);
+  }
+
+  .link,
+  .wordmark {
+    min-height: 44px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .link {
+    padding-inline: var(--space-sm);
+    color: var(--color-ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .link:is(:hover, [aria-current]) {
+    color: var(--color-ink);
+  }
+
+  .wordmark {
+    gap: var(--space-xs);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  nav > :global(:last-child) {
+    margin-left: var(--space-xs);
+  }
+
+  @media (max-width: 48rem) {
+    .wide {
+      display: none;
+    }
+  }
+</style>

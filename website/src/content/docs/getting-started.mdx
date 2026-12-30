@@ -1,0 +1,91 @@
+---
+title: Getting started
+description: Go from a cloned project to an open container.
+order: 2
+---
+
+import Callout from "@/components/docs/Callout.astro"
+import Steps from "@/components/docs/Steps.astro"
+
+This guide uses a small Python project, but the steps are the same for any project.
+
+## Before you begin
+
+Your project's own tools get installed inside the container, so you only need three things on your computer.
+
+| Install | What it is for |
+| --- | --- |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | Runs Repotainer through `uvx`, without installing it permanently |
+| [Docker](https://docs.docker.com/get-docker/) | Builds and runs the container |
+| [VS Code](https://code.visualstudio.com/download) with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) | Opens your project inside the container |
+
+## Set up the project
+
+<Steps>
+
+1. ### Preview it
+
+   In your project directory, start with a dry run. It shows what Repotainer found and every file it would write, without saving anything.
+
+   ```bash
+   uvx repotainer --dry-run
+   ```
+
+   The first part lists the evidence, which is whatever shows that your project uses a tool:
+
+   ```text title="What it found"
+   python
+   ├── pyproject.toml
+   │   project.requires-python  →  '>=3.12'
+   └── uv.lock  ·  present
+   uv
+   └── uv.lock  ·  present
+   ```
+
+   The second part shows the proposed files. Check `mise.toml`, which lists what the container will install:
+
+   ```toml title="mise.toml"
+   [tools]
+   python = "3.12"
+   uv = "latest"
+   ```
+
+   If a version surprises you, [How versions are chosen](/docs/concepts/versions) explains why it was picked.
+
+2. ### Generate the files
+
+   Run it again without `--dry-run`:
+
+   ```bash
+   uvx repotainer
+   ```
+
+   You now have a `mise.toml` and a `.devcontainer/` directory with three files. If any of them already existed, Repotainer [asks before replacing them](/docs/guides/existing-setup).
+
+3. ### Open the container
+
+   Start Docker and open the project in VS Code. Then open the Command Palette and choose **Dev Containers: Reopen in Container**.
+
+   The first start takes the longest, because it builds the image and installs your tools.
+
+4. ### Check the tools
+
+   Open a terminal in VS Code. It runs inside the container, so you can ask what was installed:
+
+   ```bash
+   mise ls
+   ```
+
+   Every tool from `mise.toml` should be listed. Install your project's dependencies as you normally would, for example with `uv sync`.
+
+5. ### Share it
+
+   Commit `mise.toml` and `.devcontainer/`. Anyone who clones the project can now open the container straight away, without running Repotainer.
+
+</Steps>
+
+<Callout title="Need everyone on the same release?">
+
+A tool set to `latest` can install a newer version next month. [Pin a version](/docs/guides/change-a-version#pin-a-version) if it has to match exactly.
+
+</Callout>

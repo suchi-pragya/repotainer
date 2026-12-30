@@ -1,0 +1,13 @@
+---
+title: Supported tools
+description: Every tool Repotainer can detect, the files that reveal it, and where its version comes from.
+order: 1
+---
+
+import SupportedTools from "@/components/homepage/SupportedTools.astro"
+
+Numbered version sources are in order of priority, highest first. See [How versions are chosen](/docs/concepts/versions) for what happens when they disagree.
+
+<SupportedTools />
+
+If your project uses something that is not listed, add it to `mise.toml` after generating the files. [Change a tool or version](/docs/guides/change-a-version) shows how.

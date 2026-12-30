@@ -1,117 +1,85 @@
-<style>
-  :global(.code-block) {
+<style is:global>
+  .code-block {
     overflow: hidden;
-    margin-block: 2rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background-color: var(--shiki-light-bg);
-    color: var(--shiki-light);
+    margin: 0;
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-paper-3);
   }
 
-  :global(.code-block code[data-theme*=" "]),
-  :global(.code-block code[data-theme*=" "] span) {
-    background-color: var(--shiki-light-bg) !important;
-    color: var(--shiki-light) !important;
-    font-style: var(--shiki-light-font-style);
-    font-weight: var(--shiki-light-font-weight);
-    text-decoration: var(--shiki-light-text-decoration);
-  }
-
-  :global(.dark .code-block) {
-    background-color: var(--shiki-dark-bg);
-    color: var(--shiki-dark);
-  }
-
-  :global(.dark .code-block code[data-theme*=" "]),
-  :global(.dark .code-block code[data-theme*=" "] span) {
-    background-color: var(--shiki-dark-bg) !important;
-    color: var(--shiki-dark) !important;
-    font-style: var(--shiki-dark-font-style);
-    font-weight: var(--shiki-dark-font-weight);
-    text-decoration: var(--shiki-dark-text-decoration);
-  }
-
-  :global(.code-block__header) {
+  .code-block__header {
     display: flex;
-    height: 2.5rem;
+    min-height: 44px;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    border-bottom: 1px solid var(--border);
-    padding-left: 1rem;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.08em;
+    gap: var(--space-md);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    padding-left: var(--space-md);
+    background: var(--color-paper-2);
+    color: var(--color-ink-3);
+    font-size: var(--text-sm);
   }
 
-  :global(.code-block__meta) {
+  .code-block__meta {
     display: flex;
     min-width: 0;
-    align-items: center;
-    gap: 0.625rem;
   }
 
-  :global(.code-block__language) {
-    flex: none;
-    opacity: 0.62;
-    text-transform: uppercase;
+  .code-block__meta:has(.code-block__filename) .code-block__language {
+    display: none;
   }
 
-  :global(.code-block__filename) {
+  .code-block__filename {
     overflow: hidden;
+    color: var(--color-ink-2);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  :global(.code-block__filename::before) {
-    margin-right: 0.625rem;
-    opacity: 0.38;
-    content: "/";
-  }
-
-  :global(.code-block__copy) {
-    align-self: stretch;
+  .code-block__copy {
     flex: none;
-    border: 0;
-    border-left: 1px solid var(--border);
-    padding-inline: 0.875rem;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    letter-spacing: inherit;
+    min-height: 32px;
+    margin: var(--space-2xs);
+    border: var(--rule-hair) solid var(--color-rule-2);
+    border-radius: var(--radius-input);
+    padding-inline: var(--space-sm);
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    font: 500 var(--text-sm) / 1 var(--font-body);
     cursor: pointer;
-    opacity: 0.65;
-    transition:
-      background-color 150ms ease,
-      opacity 150ms ease;
+    transition: background-color var(--dur-short) var(--ease-out);
   }
 
-  :global(.code-block__copy:hover) {
-    background: color-mix(in srgb, currentColor 7%, transparent);
-    opacity: 1;
+  .code-block__copy:is(:hover, [data-copied="true"]) {
+    background: var(--color-paper-3);
   }
 
-  :global(.code-block__copy:focus-visible) {
-    outline: 2px solid var(--accent-1);
-    outline-offset: -3px;
-    opacity: 1;
+  .code-block__copy:active {
+    background: var(--color-rule);
   }
 
-  :global(.code-block__copy[data-copied="true"]) {
-    opacity: 1;
+  @media (pointer: coarse) {
+    .code-block__copy {
+      min-height: 44px;
+    }
   }
 
-  :global(.prose .code-block pre) {
+  .code-block__copy:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .code-block pre {
+    overflow-x: auto;
     margin: 0;
-    border: 0;
-    border-radius: 0;
-    padding: 1.125rem 1.25rem;
-    background: transparent !important;
+    padding: var(--space-md);
+    font: 400 var(--text-sm) / 1.7 var(--font-outlier);
   }
 
-  :global(.prose .code-block pre code) {
+  .code-block pre code {
     display: grid;
     min-width: max-content;
+    font: inherit;
   }
 </style>
 

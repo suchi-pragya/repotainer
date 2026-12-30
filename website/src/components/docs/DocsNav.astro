@@ -1,0 +1,77 @@
+---
+import { docUrl, getDocSections } from "@/lib/docs";
+
+interface Props {
+  current: string;
+}
+
+const { current } = Astro.props;
+const sections = await getDocSections();
+---
+
+<ul class="groups">
+  {
+    sections.map(({ title, pages }) => (
+      <li>
+        <p>{title}</p>
+        <ul>
+          {pages.map(({ id, data }) => (
+            <li>
+              <a href={docUrl(id)} aria-current={id === current ? "page" : undefined}>
+                {data.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .groups {
+    display: grid;
+    gap: var(--space-lg);
+  }
+
+  p {
+    margin-bottom: var(--space-2xs);
+    padding-inline: var(--space-sm);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  a {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    border-radius: var(--radius-input);
+    padding: var(--space-2xs) var(--space-sm);
+    color: var(--color-ink-3);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    text-decoration: none;
+  }
+
+  a:hover {
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+
+  a[aria-current="page"] {
+    background: var(--color-brand-soft);
+    color: var(--color-ink);
+  }
+
+  @media (max-width: 60rem) {
+    a {
+      min-height: 44px;
+    }
+  }
+</style>

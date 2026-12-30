@@ -1,0 +1,10 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import { withBase } from "@/lib/utils";
+
+/** Links in MDX start with "/". This adds the base path the site is served from. */
+const { href, ...rest } = Astro.props as HTMLAttributes<"a">;
+const target = String(href);
+---
+
+<a href={target.startsWith("/") ? withBase(target) : target} {...rest}><slot /></a>

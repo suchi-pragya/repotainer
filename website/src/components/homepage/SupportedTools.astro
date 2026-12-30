@@ -1,24 +1,123 @@
 ---
 import { SUPPORTED_TOOLS } from "@data/config";
-import Section from "@/components/common/Section.astro";
 ---
 
-<Section aria-labelledby="supported-tools-title">
-  <div class="mx-auto max-w-5xl px-6 py-14 sm:px-10 sm:py-20">
-    <h2 id="supported-tools-title" class="font-display text-3xl font-medium tracking-[-0.04em] sm:text-4xl">
-      Supported tools
-    </h2>
-    <p class="mt-2 text-foreground-2">What Repotainer recognizes in your project files.</p>
-
-    <ul class="mt-6 grid gap-x-10 gap-y-4 border-t border-border pt-5 sm:grid-cols-2 lg:grid-cols-4">
+<div class="tools">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Tool</th>
+        <th scope="col">Found through</th>
+        <th scope="col">Version from</th>
+      </tr>
+    </thead>
+    <tbody>
       {
-        SUPPORTED_TOOLS.map(({ name, evidence }) => (
-          <li>
-            <h3 class="font-display text-lg font-medium">{name}</h3>
-            <p class="mt-1 text-sm leading-6 text-foreground-2">{evidence}</p>
-          </li>
+        SUPPORTED_TOOLS.map(({ name, evidence, versions }) => (
+          <tr id={name.toLowerCase().replace(".", "")}>
+            <th scope="row">{name}</th>
+            <td data-label="Found through">
+              <ul>
+                {evidence.map((source) => (
+                  <li>{source}</li>
+                ))}
+              </ul>
+            </td>
+            <td data-label="Version from">
+              {versions.length > 0 ? (
+                <ol>
+                  {versions.map((source) => (
+                    <li>{source}</li>
+                  ))}
+                </ol>
+              ) : (
+                "Always latest"
+              )}
+            </td>
+          </tr>
         ))
       }
-    </ul>
-  </div>
-</Section>
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .tools {
+    overflow: hidden;
+    margin: var(--space-xl) 0;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-paper-2);
+  }
+
+  table {
+    margin: 0;
+    table-layout: fixed;
+  }
+
+  th,
+  td {
+    padding: var(--space-md) var(--space-lg);
+    overflow-wrap: anywhere;
+  }
+
+  th:first-child {
+    width: 22%;
+  }
+
+  thead th {
+    background: var(--color-paper-3);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tbody th {
+    color: var(--color-ink);
+    font-size: var(--text-md);
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ol:has(li + li) {
+    padding-left: 1.3em;
+    list-style: decimal;
+  }
+
+  @media (max-width: 40rem) {
+    tbody tr {
+      border-top: 0;
+      border-bottom: 1px solid var(--color-rule);
+      padding: var(--space-md);
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    tbody th {
+      display: block;
+      border: 0;
+      padding: 0;
+      width: auto !important;
+    }
+
+    td {
+      margin-top: var(--space-xs);
+      padding: 0;
+    }
+
+    td::before {
+      display: block;
+      color: var(--color-ink-3);
+      font-size: var(--text-sm);
+      content: attr(data-label);
+    }
+  }
+</style>

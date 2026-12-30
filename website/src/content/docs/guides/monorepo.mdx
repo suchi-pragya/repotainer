@@ -1,0 +1,46 @@
+---
+title: Set up a monorepo
+description: Share one environment between several projects, or give each its own.
+order: 2
+---
+
+Repotainer looks through subdirectories as well as the directory you run it in. A repository with a Python service in `api/` and a web app in `web/` gets one environment with the tools for both.
+
+## Share one environment
+
+Run Repotainer from the top of the repository:
+
+```bash
+uvx repotainer
+```
+
+The result has one version of each tool. That works when every project can agree on a version. If one project accepts Python 3.12 or newer and another accepts 3.13 or newer, both are happy with 3.13.
+
+## Choose when projects disagree
+
+Sometimes no version suits everyone. Here, `api` needs Python 3.13 or newer, and `jobs` needs something older than 3.12:
+
+```text title="Repotainer asks"
+Choose a Python version
+  1. 3.13
+     api/pyproject.toml 'project.requires-python' = '>=3.13'
+  2. 3.11
+     jobs/pyproject.toml 'project.requires-python' = '<3.12'
+  3. latest
+```
+
+Repotainer shows which file asked for each version. Whatever you pick is used for the whole environment, so one of the projects may not run in it.
+
+## Give each project its own environment
+
+When projects cannot share a version, set them up separately by passing each path:
+
+```bash
+uvx repotainer ./api
+```
+
+```bash
+uvx repotainer ./jobs
+```
+
+Each directory gets its own `mise.toml` and `.devcontainer/`. Open that directory in VS Code, rather than the whole repository, to use its container.
