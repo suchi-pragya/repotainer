@@ -5,6 +5,8 @@
 - Review status: Author-approved design. All eight EGM review findings resolved.
 - Implementation state: Implemented and [verified locally](#implementation-verification).
 
+The [tool version rule registry](tool-version-rules.md#register-detection-and-version-policy-together) now owns the built-in tool definitions. `BUILTIN_RULES` remains the compiled detection view, and callers can still pass their own rules to `detect(inventory, rules)`. Shared version observations retain the declaring tool and source IDs. The registry has since gained the [Node.js](nodejs-tool-rule.md) and [pnpm](pnpm-tool-rule.md) tool rules, and Python also reads [Poetry's Python constraint](tool-version-rules.md#read-poetrys-python-constraint).
+
 ## Overview
 
 Group the built-in rules by tool under `detection/rules/` and keep `BUILTIN_RULES` as the single registry. A tool can collect evidence from several indicators, and the same observation can appear in every tool group it supports. The first use of this mechanism adds uv and Poetry evidence to the Python group. [Current built-in rules](repository-evidence-detection.md#initial-rules)
@@ -68,6 +70,7 @@ Apply each distinct source–receiver pair once. A source with `E` distinct dire
 | --- | --- | --- | --- |
 | A regular `uv.lock` | `uv` | `python` | The relative path with no field or value |
 | A `pyproject.toml` containing a `[tool.poetry]` table | `poetry` | `python` | The relative path and `("tool", "poetry")` field with no value |
+| A regular `poetry.lock` | `poetry` | `python` | The relative path with no field or value. Added on 2026-12-30. |
 
 When a manifest also declares `project.requires-python`, that declaration and the shared Poetry observation remain separate in the Python group because their fields differ. For a malformed manifest, the built-in readers report the existing parse diagnostic and the built-in evaluators emit no observations from the failed parse.
 
@@ -96,8 +99,8 @@ The existing evaluator interface can emit the same observation for several tools
 | Create | `src/repotainer/detection/rules/poetry.py` | Move `poetry-workflow`, its `pyproject.toml` selector, and its `[tool.poetry]` evaluator here. |
 | Create | `src/repotainer/detection/rules/__init__.py` | Import the three rule definitions and assemble the one `BUILTIN_RULES` tuple in its existing order. The current re-export from `detection/__init__.py` resolves to the package with its existing import. |
 | Remove | `src/repotainer/detection/rules.py` | Remove the old module when the package takes over. Keep one definition of `BUILTIN_RULES` in `rules/__init__.py` and retain both existing import paths. |
-| Modify | [`tests/test_detection.py`](../../tests/test_detection.py) | Update built-in evidence expectations and add isolated fixtures for generic sharing, registry scope, and validation. Keep the reader-spy assertions for parse counts and unopened files. |
-| Modify | [`tests/test_repository.py`](../../tests/test_repository.py) | Update the exact CLI output expectations for the full fixture and the malformed-manifest-plus-uv fixture. These exercise the normal CLI entry point and verify the shared Python evidence and existing diagnostics. |
+| Modify | [`tests/detection/`](../../tests/detection/) | Update built-in evidence expectations and add isolated fixtures for generic sharing, registry scope, and validation. Keep the reader-spy assertions for parse counts and unopened files. |
+| Modify | [`tests/cli/`](../../tests/cli/) | Update the exact CLI output expectations for the full fixture and the malformed-manifest-plus-uv fixture. These exercise the normal CLI entry point and verify the shared Python evidence and existing diagnostics. |
 | Modify | [`docs/designs/repository-evidence-detection.md`](repository-evidence-detection.md) | Update the current detector contract and built-in examples to describe the new rule package and shared observations. Link to this design for details and preserve the original milestone verification as historical evidence. |
 | Modify | [`docs/designs/cli-evidence-output.md`](cli-evidence-output.md) | Update the output contract to reflect that the detector can report the same observation under multiple tools. Mark the original expected results and verification as historical where needed. |
 | Modify | [`docs/designs/built-in-detection-rules.md`](built-in-detection-rules.md) and [`docs/designs/SITEMAP.md`](SITEMAP.md) | Record the delivered state, assessed revision, and actual verification results after implementation. |

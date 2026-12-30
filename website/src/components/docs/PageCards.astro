@@ -1,0 +1,75 @@
+---
+import { getEntry } from "astro:content";
+import { docUrl } from "@/lib/docs";
+
+interface Props {
+  pages: string[];
+}
+
+const pages = await Promise.all(Astro.props.pages.map((id) => getEntry("docs", id)));
+---
+
+<ul>
+  {
+    pages.map((page, index) => {
+      if (!page) throw new Error(`No documentation page named "${Astro.props.pages[index]}"`);
+      return (
+        <li>
+          <a href={docUrl(page.id)}>
+            <strong>{page.data.title}</strong>
+            <span>{page.data.description}</span>
+          </a>
+        </li>
+      );
+    })
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+    margin: var(--space-lg) 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    margin: 0;
+  }
+
+  a {
+    display: grid;
+    height: 100%;
+    align-content: start;
+    gap: var(--space-2xs);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-card);
+    padding: var(--space-lg);
+    background: var(--color-paper-2);
+    text-decoration: none;
+    transition: border-color var(--dur-short) var(--ease-out);
+  }
+
+  a:hover {
+    border-color: var(--color-rule-2);
+  }
+
+  strong {
+    color: var(--color-ink);
+    font-size: var(--text-lg);
+  }
+
+  span {
+    color: var(--color-ink-3);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 40rem) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

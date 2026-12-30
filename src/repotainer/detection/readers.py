@@ -1,3 +1,4 @@
+import json
 import stat
 import tomllib
 from collections.abc import Mapping
@@ -7,7 +8,7 @@ from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
 
-from repotainer.detection.model import Diagnostic, TomlValue, is_path_component
+from repotainer.detection.model import Diagnostic, JsonValue, TomlValue, is_path_component
 from repotainer.scanning.inventory import InventoryEntry
 
 FILE_SIZE_LIMIT = 1024 * 1024
@@ -34,6 +35,10 @@ class MatchedEntryReader:
         self._check_entry(entry)
         return self._toml
 
+    def read_json(self, entry: InventoryEntry) -> Mapping[str, JsonValue] | None:
+        self._check_entry(entry)
+        return self._json
+
     def _check_entry(self, entry: InventoryEntry) -> None:
         if entry != self._entry or entry.kind != "file":
             raise ValueError("readers require the matched regular-file entry")
@@ -53,10 +58,28 @@ class MatchedEntryReader:
             self._diagnose("toml", content)
             return None
         try:
-            parsed = tomllib.loads(content)
+            # Python's parser rejects a leading byte order mark, which uv accepts.
+            parsed = tomllib.loads(content.removeprefix("\ufeff"))
             return MappingProxyType({key: _freeze_toml(value) for key, value in parsed.items()})
         except ValueError, RecursionError:
             self._diagnose("toml", _Failure("invalid-toml"))
+            return None
+
+    @cached_property
+    def _json(self) -> Mapping[str, JsonValue] | None:
+        content = self._decoded
+        if isinstance(content, _Failure):
+            self._diagnose("json", content)
+            return None
+        try:
+            # npm also ignores a leading byte order mark.
+            parsed = json.loads(content.removeprefix("\ufeff"), parse_constant=_reject_constant)
+            if not isinstance(parsed, dict):
+                self._diagnose("json", _Failure("expected-object"))
+                return None
+            return MappingProxyType({key: _freeze_json(value) for key, value in parsed.items()})
+        except ValueError, RecursionError:
+            self._diagnose("json", _Failure("invalid-json"))
             return None
 
     def _diagnose(self, reader: str, failure: _Failure) -> None:
@@ -115,3 +138,18 @@ def _freeze_toml(value: object) -> TomlValue:
     if isinstance(value, (str, int, float, date, time)):
         return value
     raise TypeError("unexpected TOML value")
+
+
+def _reject_constant(name: str) -> None:
+    # Python accepts NaN and the infinities, which are not JSON.
+    raise ValueError(f"invalid JSON constant: {name}")
+
+
+def _freeze_json(value: object) -> JsonValue:
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze_json(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(map(_freeze_json, value))
+    if value is None or isinstance(value, (str, int, float)):
+        return value
+    raise TypeError("unexpected JSON value")

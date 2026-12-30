@@ -89,7 +89,7 @@ Each entry probes a fixed number of keys. The work after lookup depends on the s
 
 ### Handoff to Mise generation
 
-The root command prints the detector's observations and diagnostics, then passes the Python and uv evidence groups to version resolution. The resolver derives requests or returns a conflict for the CLI. The writer receives the resulting requests when it prepares the root `mise.toml`. [Resolver and writer handoff](tool-version-resolution.md#technical-plan)
+The root command prints observations and detection diagnostics, then resolves groups with a registered installation policy. Version observations carry the declaring tool and local source IDs. Only the declaring tool can use the observation as a version constraint, even when the detector shares it with another group. The resolver returns recommendations or choices to the CLI, and the writer uses the same registry to validate the selected Mise requests. [Registry and evidence handoff](tool-version-rules.md#pass-source-identity-from-detection-to-resolution)
 
 ## Alternatives considered
 
@@ -126,6 +126,7 @@ Selector(
 Evaluator(entry: InventoryEntry, reader: EntryReader) -> Iterable[tuple[str, Evidence]]
 EntryReader.read_text(entry: InventoryEntry) -> str | None
 EntryReader.read_toml(entry: InventoryEntry) -> Mapping[str, TomlValue] | None
+EntryReader.read_json(entry: InventoryEntry) -> Mapping[str, JsonValue] | None
 DetectionResult(tools: tuple[ToolEvidence, ...], diagnostics: tuple[Diagnostic, ...])
 ToolEvidence(tool: str, evidence: tuple[Evidence, ...])
 Evidence(path: tuple[str, ...], field: tuple[str, ...] | None, value: str | None)
@@ -159,7 +160,9 @@ Evaluate all interested rules for one entry before moving to the next. A presenc
 
 The pre-open checks follow the scanner's [stable-tree assumption](repository-inventory.md#catalog-invariants). They detect changes visible when checked. The filesystem can still change between a check and an open. The detector makes no concurrent-mutation or atomic-snapshot guarantee.
 
-Read at most 1 MiB plus one byte from a matched file. A read of more than 1 MiB produces a size diagnostic and skips decoding or parsing. An exactly 1 MiB payload is eligible. Decode text as UTF-8 and parse TOML with the standard library. Use `too-large`, `invalid-utf8`, and `invalid-toml` for the corresponding failures and `read-error` for other filesystem failures. TOML that the Python parser cannot process within its integer conversion or nesting limits also produces `invalid-toml`. Share one bounded byte read for the current entry, and cache each requested reader's outcome, including failure, for that entry. Release the bytes and parsed contents when its last interested rule finishes. Retain only the observations and diagnostics needed for the result.
+Read at most 1 MiB plus one byte from a matched file. A read of more than 1 MiB produces a size diagnostic and skips decoding or parsing. An exactly 1 MiB payload is eligible. Decode text as UTF-8 and parse TOML with the standard library, ignoring one leading byte order mark. Use `too-large`, `invalid-utf8`, and `invalid-toml` for the corresponding failures and `read-error` for other filesystem failures. TOML that the Python parser cannot process within its integer conversion or nesting limits also produces `invalid-toml`. Share one bounded byte read for the current entry, and cache each requested reader's outcome, including failure, for that entry. Release the bytes and parsed contents when its last interested rule finishes. Retain only the observations and diagnostics needed for the result.
+
+The JSON reader was added with the [Node.js tool rule](nodejs-tool-rule.md#read-json-declarations). It uses the same bounded read, path checks, caching, and read-only values under the reader name `json`, with `invalid-json` and `expected-object` as its parse failures.
 
 ### Observation identity and ordering
 
@@ -169,9 +172,10 @@ Within a tool group, merge exact duplicates of `(path, field, value)`. Different
 
 | Rule | Selectors and extraction |
 | --- | --- |
-| Python runtime | Match regular files named `.python-version` or `pyproject.toml`. For a version file, strip whitespace from each line and retain the text only if exactly one line remains nonblank. For a manifest, retain the string at `("project", "requires-python")` when it contains non-whitespace text. Preserve the extracted TOML string. Both sources contribute independently to `python`. |
+| Python runtime | Match regular files named `.python-version` or `pyproject.toml`. For a version file, strip whitespace from each line and retain the text only if exactly one line remains nonblank. For a manifest, retain the string at `("project", "requires-python")` when it contains non-whitespace text. Preserve the extracted TOML string. Both sources contribute independently to `python`. Since 2026-12-30, the string at `("tool", "poetry", "dependencies", "python")` contributes too, unless it is blank or `*`. |
 | uv workflow | Match a regular file named `uv.lock`. Emit path-only evidence for `uv`. |
 | Poetry workflow | Match a regular file named `pyproject.toml`. Emit evidence for `poetry` with field `("tool", "poetry")` and no value when that field is a TOML table. Reuse the same TOML result if the Python rule requested it. |
+| Poetry lockfile | Match a regular file named `poetry.lock`. Emit path-only evidence for `poetry`. Added on 2026-12-30 because a Poetry 2 manifest can omit `tool.poetry`. |
 
 A blank or multiline nonblank version request file, an absent or unsupported field, and a manifest value of the wrong type yield no evidence for that declaration. A failed content request still produces the reader diagnostic specified above. The [rules package](../../src/repotainer/detection/rules/__init__.py) registers these tool-specific rules. Python declares uv and Poetry as its evidence sources.
 
@@ -211,7 +215,7 @@ These fixtures describe the original milestone. The [built-in rule verification 
 
 ## Implementation verification
 
-Verified the uncommitted implementation on working-tree base `a6db052` with Python 3.14.6 on Linux on 2026-11-21. The [detection package](../../src/repotainer/detection/__init__.py) exports `detect` and the Python, uv, and Poetry registry. The [detection tests](../../tests/test_detection.py) exercise the actual inventory handoff and add Go through a test-only rule.
+Verified the uncommitted implementation on working-tree base `a6db052` with Python 3.14.6 on Linux on 2026-11-21. The [detection package](../../src/repotainer/detection/__init__.py) exports `detect` and the Python, uv, and Poetry registry. The [detection tests](../../tests/detection/) exercise the actual inventory handoff and add Go through a test-only rule.
 
 | Checkpoint | Actual results |
 | --- | --- |

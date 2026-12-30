@@ -1,36 +1,54 @@
 ---
-import Section from "@/components/common/Section.astro";
-import HomepageCodeSample from "@/components/homepage/HomepageCodeSample.mdx";
+import { InstallCard } from "@/components/homepage/InstallCard";
+import { buttonVariants } from "@/components/ui/button";
+import { withBase } from "@/lib/utils";
 ---
 
-<Section aria-labelledby="hero-title">
-  <div class="mx-auto max-w-5xl px-6 py-18 text-center sm:px-10 sm:py-28">
-    <h1 id="hero-title" class="mx-auto max-w-4xl font-display text-[clamp(3rem,7vw,6.5rem)] leading-none font-medium tracking-[-0.06em] text-balance">
-      From cloned to <span class="text-accent-1">ready to code.</span>
-    </h1>
-
-    <p class="mx-auto mt-6 max-w-lg text-base leading-relaxed text-balance text-foreground-2 sm:text-lg">
-      Turn an existing project into a reproducible development environment you can review and share.
-    </p>
-
-    <div class="mx-auto mt-8 max-w-sm text-left">
-      <div class="prose launcher">
-        <HomepageCodeSample />
-      </div>
-      <p class="text-xs leading-5 text-foreground-2">
-        Scaffolding is in the source today and planned for the next
-        <a href="https://pypi.org/project/repotainer/" class="underline underline-offset-4 hover:text-accent-1">PyPI release</a>.
-      </p>
-    </div>
+<section class="hero container" aria-labelledby="hero-title">
+  <h1 id="hero-title">From cloned<br /> to ready to code.</h1>
+  <p class="lead">One command reads your project and builds the development environment it needs.</p>
+  <InstallCard client:load uvUrl="https://docs.astral.sh/uv/getting-started/installation/" />
+  <div class="actions">
+    <a class={buttonVariants({ size: "lg" })} href={withBase("/docs/getting-started")}>Get started</a>
+    <a class={buttonVariants({ size: "lg", variant: "outline" })} href="#how">See how it works</a>
   </div>
-</Section>
+</section>
 
 <style>
-  .launcher :global(.code-block) {
-    margin-block: 0 0.55rem;
+  .hero {
+    display: grid;
+    justify-items: center;
+    padding-block: var(--space-3xl);
+    text-align: center;
   }
 
-  .launcher :global(pre) {
-    font-size: clamp(1rem, 3vw, 1.25rem);
+  h1 {
+    max-width: none;
+  }
+
+  .lead {
+    max-width: 40ch;
+    margin-block: var(--space-lg) var(--space-xl);
+    color: var(--color-ink-3);
+  }
+
+  .hero :global(astro-island) {
+    display: grid;
+    width: 100%;
+    justify-items: center;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+  }
+
+  @media (max-width: 40rem) {
+    .hero {
+      padding-block: var(--space-2xl);
+    }
   }
 </style>

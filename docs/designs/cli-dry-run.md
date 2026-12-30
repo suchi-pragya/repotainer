@@ -20,7 +20,7 @@ Repotainer already shows evidence, recommends tool versions, and asks for decisi
 - Ask independently for each replacement group. Any existing file in the Dev Container group triggers approval for that group. An existing `mise.toml` triggers its own approval. If the developer declines a group, mark every affected path `Skipped`, including missing files that required the same approval. Reserve `Skipped` for decisions the developer made.
 - Print the full proposed contents of `.devcontainer/devcontainer.json`, `.devcontainer/Dockerfile`, `.devcontainer/setup.sh`, and `mise.toml` in a completed rehearsal, including proposals marked `Skipped`. Label approved actions `Would create` or `Would replace`. Report a blocked destination with the existing error behavior.
 - Complete the preview without creating files, directories, or backups and without modifying existing project files. Use the existing confirmation before retaining entry 1,001. Approval lets the scan continue beyond that threshold. [Current approval and recovery rules](tool-version-resolution.md#review-and-approve-writes-after-scanning) · [Large-scan confirmation](repository-inventory.md#large-scans)
-- Verify the output and project contents with disposable project directories for a fresh scaffold, independent approvals and skips, conflicting versions, and a blocked destination. [Existing CLI test setup](../../tests/test_repository.py)
+- Verify the output and project contents with disposable project directories for a fresh scaffold, independent approvals and skips, conflicting versions, and a blocked destination. [Existing CLI test setup](../../tests/cli/)
 
 ## Non-goals
 
@@ -39,7 +39,7 @@ A developer runs dry run in a terminal on a project with conflicting Python mani
 
 ### Preview when approval is unavailable
 
-A developer runs the same command without an interactive terminal and the inventory completes. If the Python conflict requires a choice, the CLI reports its usual unattended fallback. All four proposals appear, and any group that needed approval is labeled `Approval unavailable`.
+A developer runs the same command without an interactive terminal and the inventory completes. If a version conflict has usable choices, the CLI reports them on stderr and exits with status `2` before printing a scaffold preview. Otherwise all four proposals appear, and any replacement group that needed approval is labeled `Approval unavailable`. [Current version decision policy](tool-version-rules.md#use-the-same-registry-through-scaffold-generation)
 
 ## Technical plan
 
@@ -91,7 +91,7 @@ Running the normal command on temporary fixtures exercises the real prompts and 
 | --- | --- | --- |
 | [src/repotainer/scaffold.py](../../src/repotainer/scaffold.py) | Modify | Add the read-only group lookup and shared selection. Use the selection for directory creation, backups, and writes while preserving order and rollback behavior. |
 | [src/repotainer/commands/main.py](../../src/repotainer/commands/main.py) | Modify | Use the group lookup for replacement prompts. Add `--dry-run` with help text. After handling version selection and replacement approval, render the preview from the plan and shared selection and return before `write_scaffold`. Use terminal availability to distinguish `Skipped` from `Approval unavailable` for withheld entries. |
-| [tests/test_repository.py](../../tests/test_repository.py) | Modify | Extend the temporary-directory CLI tests with the existing `CliRunner` setup and terminal-availability patch. Check stdout, stderr, the writer boundary, and the fixture state. |
+| [tests/cli/](../../tests/cli/) | Modify | Extend the temporary-directory CLI tests with the existing `CliRunner` setup and terminal-availability patch. Check stdout, stderr, the writer boundary, and the fixture state. |
 | [README.md](../../README.md) | Modify | Document the flag, normal prompts, full proposed file contents, and read-only behavior. |
 | [docs/designs/repository-inspection.md](repository-inspection.md) | Modify | Document the CLI branch, output streams, and exit behavior. Link to this design. |
 | `docs/designs/cli-dry-run.md` | Modify | Record the implementation state and checks actually run. |
@@ -118,7 +118,7 @@ Compare the preview's selected paths and contents against a normal run with matc
 | Existing `.devcontainer/devcontainer.json` and `mise.toml`, with missing Dev Container siblings | Run with `yes` for one group and `no` for the other, then reverse the answers in a fresh copy. Verify the two prompts, `Would replace` for approved existing files, `Would create` for approved missing siblings, and `Skipped` with full contents for every declined-group proposal. Compare each outcome with normal generation for the same answers. |
 | Both existing groups declined | Exit with status `0`, show four `Skipped` blocks with full proposed contents, and leave the fixture unchanged. |
 | Incompatible root and nested Python ranges of equal priority | Check that the menu shows both candidates and source paths. Choose a candidate and check that the CLI acknowledges it and prints a `mise.toml` block that matches what the corresponding normal run writes. |
-| Same version conflict with an existing group and no interactive terminal | Check the normal `latest` warning and `Approval unavailable` for the affected group. Check that the final report distinguishes the unavailable approval from an explicit decline. |
+| Same version conflict with an existing group and no interactive terminal | The original verification expected a `latest` warning and `Approval unavailable`. The [current version decision policy](tool-version-rules.md#use-the-same-registry-through-scaffold-generation) reports usable choices and exits with status `2` before the preview. |
 | A regular file at `.devcontainer` | Report that path, exit with status `2`, and omit the completed preview. |
 | Inject a destination metadata or template read failure | Exit with status `2`, report the affected path or template on stderr, and omit the completed preview. |
 | Large-scan confirmation accepted | Finish the inventory and print the completed read-only preview. |

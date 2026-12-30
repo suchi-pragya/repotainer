@@ -38,7 +38,7 @@ Run checks appropriate to the change. Commands in this table check project files
 
 | Purpose | Command | Configuration and scope |
 | --- | --- | --- |
-| Python behavior | `uv run python -m unittest discover -s tests` | Run for Python behavior changes; tests live in `tests/`. |
+| Python behavior | `uv run python -m unittest discover -s tests` | Run for Python behavior changes. See [Tests](#tests) for the layout. |
 | Python lint | `ruff check .` | Rules in [ruff.toml](../ruff.toml); relevant for Python edits. |
 | Python formatting | `ruff format --check .` | Formatting in `ruff.toml`; relevant for Python edits. |
 | Python types | `ty check` | Type checker also configured as a hook; relevant for Python edits. |
@@ -50,13 +50,31 @@ Use `ruff check --fix .` and `ruff format .` only when intending to modify Pytho
 
 For documentation changes, inspect relative file links and referenced headings in affected pages and their navigation routes. This is a contributor check; Markdown lint does not prove that links resolve, and no dedicated local-link checker is configured in hooks or CI.
 
+### Tests
+
+Tests use the standard library's `unittest` and are grouped by what they check:
+
+| Folder | Scope |
+| --- | --- |
+| `tests/tools/` | One file per built-in tool, plus `test_contract.py` for the rules that every tool follows. |
+| `tests/detection/` | Rule matching, file readers, and tool registration, mostly with made-up rules. |
+| `tests/scanning/` | The file scan and ignore rules. |
+| `tests/generation/` | Version resolution and scaffold writing. |
+| `tests/cli/` | Complete runs, dry runs, prompts, and the menus in a pseudoterminal. |
+
+[`tests/support.py`](../tests/support.py) holds the shared fixtures. Every test folder needs an `__init__.py`, or discovery skips it. To run one file, use its module name from the repository root, such as `uv run python -m unittest tests.tools.test_node`.
+
+When adding a built-in tool, add `tests/tools/test_<tool ID>.py`, with hyphens in the ID written as underscores. The contract test reads the tool registry and fails if this file is missing. It also checks that the tool's rules detect it, that a detected tool without a version requests `latest`, that unusable declarations fall back to `latest` with a warning, and that malformed requests are rejected. In the tool's own file, cover the files and fields it reads, its version formats, its conflict handling, and the generated `mise.toml`.
+
+Test that a request follows what the project declares. Do not assert which release is newest, because that changes without a change to this repository. These tests check what Repotainer writes. They do not install the requested tools.
+
 ### Hooks and CI
 
 Prek is already adopted in [mise.toml](../mise.toml) and [CI](../.github/workflows/ci.yml); [.pre-commit-config.yaml](../.pre-commit-config.yaml) defines its hooks. To install hooks explicitly, use `prek install` and `prek install --hook-type commit-msg`. These modify local Git hooks. Commitizen checks commit messages at the `commit-msg` stage; installing or passing hooks does not authorize a commit.
 
 `prek run --all-files` runs pre-commit-stage checks across tracked files. Hooks include file/configuration sanity checks, private-key detection, whitespace fixes, uv lock validation/export, Ruff fixes/formatting, ty, rumdl, and ShellCheck. This command can modify files, including generated requirements and formatting. Inspect those changes, rerun failed checks, and do not bypass required hooks. For new files not yet tracked, use direct checks above or `prek run --files <paths>` with explicit paths rather than relying on `--all-files` coverage.
 
-The repository CI workflow invokes Prek across tracked files. It does not explicitly run the unittest suite. There is no documentation build or publication workflow. CI configuration is not evidence of a successful current run.
+The repository CI workflow invokes Prek across tracked files and runs the unittest suite on Linux in a separate job. There is no documentation build or publication workflow. CI configuration is not evidence of a successful current run.
 
 Gitleaks is declared as a mise tool but has no configured hook or CI invocation here. Do not describe it as an enforced check. [.editorconfig](../.editorconfig) sets whitespace defaults; for Markdown, keep each prose paragraph on one source line despite its general line-length hint. rumdl disables its line-length rule. Preserve structural line breaks in code, tables, lists, and quotations.
 
@@ -71,7 +89,11 @@ mise run website:dev
 
 Run `pnpm --dir website build` for a production build. To deploy, run [Publish website](../.github/workflows/website.yml) manually on `main`. GitHub Pages uses GitHub Actions as its publishing source. The workflow reads the Pages origin and base path from GitHub and applies them at build time.
 
-When adding a built-in detector, update the landing page’s [supported-tools list](../website/data/config.ts) to reflect the evidence it reads.
+User documentation is an Astro content collection in [`website/src/content/docs/`](../website/src/content/docs/). Each MDX file becomes a page, its folder chooses the menu section, and `order` in its frontmatter sets its position. A new folder also needs a title in [`src/lib/docs.ts`](../website/src/lib/docs.ts).
+
+The home page demo repeats part of the version rules in [`playground-model.ts`](../website/src/components/homepage/playground-model.ts). Update it when those rules change.
+
+When adding a built-in detector, add it to the [supported-tools list](../website/data/config.ts), which feeds the documentation's Supported tools page. Record the evidence it reads. Add its version sources, in priority order, to [How versions are chosen](../website/src/content/docs/concepts/versions.mdx), and its name to the README.
 
 ## Publishing a package release
 

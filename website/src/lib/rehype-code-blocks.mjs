@@ -2,8 +2,8 @@ import rehypePrettyCode from "rehype-pretty-code"
 
 const LANGUAGE_LABELS = {
   ansi: "ANSI",
-  bash: "Bash",
-  console: "Console",
+  bash: "Terminal",
+  console: "Terminal",
   css: "CSS",
   dockerfile: "Dockerfile",
   html: "HTML",
@@ -15,6 +15,7 @@ const LANGUAGE_LABELS = {
   md: "Markdown",
   mdx: "MDX",
   plaintext: "Text",
+  text: "Text",
   py: "Python",
   python: "Python",
   shell: "Shell",

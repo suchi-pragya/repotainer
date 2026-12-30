@@ -1,12 +1,12 @@
 # Repository inspection
 
-- Updated: 2026-12-05
+- Updated: 2026-12-30
 - Author: Suchi Pragya
-- Status: Current source contract. [Repository inventory](repository-inventory.md), [CLI evidence output](cli-evidence-output.md), [Dev container scaffold generation](devcontainer-scaffold.md), [Tool version resolution](tool-version-resolution.md), and [CLI dry run](cli-dry-run.md) own their feature decisions and verification evidence.
+- Status: Current source contract. [Repository inventory](repository-inventory.md), [CLI evidence output](cli-evidence-output.md), [Dev container scaffold generation](devcontainer-scaffold.md), [Tool version rules](tool-version-rules.md), and [CLI dry run](cli-dry-run.md) own their feature decisions and verification evidence.
 
 ## Behavior and architecture
 
-`repotainer [PATH]` resolves a directory, reports whether it contains a `.git` directory, scans its contents, and passes the completed inventory to the detector with `BUILTIN_RULES`. After printing evidence, the command recommends Python and uv requests, inspects the root scaffold destinations, and collects any version choices and separate replacement approvals before writing. The installed entry point is `repotainer.cli:main`. The Typer app registers `repotainer.commands.main.run` as its sole command. Omitting `PATH` uses the working directory. `--help` displays generated usage. [CLI entry point](../../src/repotainer/cli.py) · [Command handler](../../src/repotainer/commands/main.py) · [Version and replacement policy](tool-version-resolution.md#technical-plan)
+`repotainer [PATH]` resolves a directory, reports whether it contains a `.git` directory, scans its contents, and passes the completed inventory to the detector with the compiled built-in rules. The command resolves detected tools with registered installation policies. An unattended conflict with usable choices goes to stderr and exits with status `2` before scaffold destination inspection. Otherwise, the command inspects the root destinations and collects any version choices and separate replacement approvals before writing. The installed entry point is `repotainer.cli:main`. The Typer app registers `repotainer.commands.main.run` as its sole command. Omitting `PATH` uses the working directory. `--help` displays generated usage. [CLI entry point](../../src/repotainer/cli.py) · [Command handler](../../src/repotainer/commands/main.py) · [Version policy](tool-version-rules.md#use-the-same-registry-through-scaffold-generation)
 
 `repotainer --dry-run [PATH]` follows the same workflow through version choices and replacement approvals. It uses the same file selection and prints the full proposed contents and action for each scaffold path before returning without calling the writer. [Dry-run decisions and output](cli-dry-run.md#technical-plan)
 
@@ -17,8 +17,8 @@
 | `scan_inventory(scan_root, confirm_large_scan) -> Inventory \| None` | Takes a validated root and a callback receiving the root and retained-entry threshold. Returns a frozen inventory with the absolute root, sorted tuple of `InventoryEntry` records, and prune count. Returns `None` on decline and propagates scan failures. [Inventory builder](../../src/repotainer/scanning/inventory.py) |
 | `read_ignore_rules(directory) -> tuple[IgnoreRule, ...]` | Reads a regular `.gitignore` in the given directory and returns ordered rules. The walker applies those rules within their original directory scope. [Ignore matcher](../../src/repotainer/scanning/ignore.py) |
 | `detect(inventory, BUILTIN_RULES) -> DetectionResult` | Evaluates the built-in rules against the completed inventory and returns evidence and declaration read diagnostics. [Detector contract](repository-evidence-detection.md#detection-input-and-output) |
-| `resolve_tool(tool: ToolEvidence) -> VersionResolution` | Derives a Mise request or returns a version conflict with evidence and menu candidates. [Resolver](../../src/repotainer/version_resolution.py) |
-| `inspect_scaffold(root)` and `plan_scaffold(destinations, tool_requests)` | Read root destination state and prepare proposed payloads. Invalid destination types and invalid requests fail before writes. [Scaffold writer](../../src/repotainer/scaffold.py) |
+| `resolve_tool(tool, policy) -> VersionResolution` | Uses the tool's registered policy to derive a Mise request or return a conflict with evidence and menu candidates. [Resolver](../../src/repotainer/version_resolution.py) |
+| `inspect_scaffold(root)` and `plan_scaffold(destinations, tool_requests, *, registry)` | Read root destination state and prepare proposed payloads. The registry validates request semantics and the writer handles TOML serialization. Invalid destinations and requests fail before writes. [Scaffold writer](../../src/repotainer/scaffold.py) |
 | `select_scaffold_files(plan, *, replace_devcontainer, replace_mise)` | Returns the selected `(path, bytes)` proposals in plan order. The preview and writer use the same selection and approval rules. [Dry-run selection](cli-dry-run.md#share-the-decisions-and-proposed-contents) |
 | `write_scaffold(plan, *, replace_devcontainer=False, replace_mise=False)` | Applies the approved write set and returns created and replaced paths and any backup left after cleanup. [Scaffold writer](../../src/repotainer/scaffold.py) |
 
@@ -35,4 +35,4 @@ At `fa5f3ac`, `repotainer detect [PATH]` accepted files and selected their paren
 
 ## Verification
 
-[CLI and inspection tests](../../tests/test_repository.py) exercise the main invocation, path and `.git` directory handling, confirmation outcomes, detector output, and scaffold handoff. [Inventory tests](../../tests/test_inventory.py) cover the catalog, scoped exclusions, Git comparisons, and failure handling. [Scaffold tests](../../tests/test_scaffold.py) exercise config discovery, conflicts, and rollback.
+[CLI and inspection tests](../../tests/cli/) exercise the main invocation, path and `.git` directory handling, confirmation outcomes, detector output, and scaffold handoff. [Inventory tests](../../tests/scanning/test_inventory.py) cover the catalog, scoped exclusions, Git comparisons, and failure handling. [Scaffold tests](../../tests/generation/test_scaffold.py) exercise config discovery, conflicts, and rollback.

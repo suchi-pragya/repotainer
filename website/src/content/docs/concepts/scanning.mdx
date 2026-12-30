@@ -1,0 +1,29 @@
+---
+title: What gets scanned
+description: Which files Repotainer looks at, which it skips, and what it does with them.
+order: 1
+---
+
+Repotainer starts in the directory you choose and looks through everything below it. It first makes a list of files, then opens only the ones that can say something about your tools.
+
+## What is skipped
+
+- **Anything matched by `.gitignore`.** Files in subdirectories count too, and follow the usual rules for which one wins.
+- **`.git`, `.venv`, and `node_modules`.** These are skipped even if `.gitignore` does not mention them.
+- **Symbolic links.** They are not followed, so a scan never leaves the directory you chose.
+
+Only the `.gitignore` files inside that directory are read. Your global Git ignore file and any `.gitignore` in a parent directory have no effect.
+
+## What is read
+
+A lockfile such as `uv.lock` is recognized by its name, and its contents are not needed. Files that can declare a version, such as `pyproject.toml` or `package.json`, are opened and read as data. Nothing in them is run.
+
+The [supported tools](/docs/reference/supported-tools) page lists every file Repotainer recognizes.
+
+## Large directories
+
+If a scan reaches more than 1,000 files and directories, Repotainer stops to ask whether to continue. This usually means it was started somewhere too broad, such as your home directory, or that a build folder is missing from `.gitignore`.
+
+## Works without a network
+
+Scanning and choosing versions happen entirely on your computer. Repotainer does not look up releases or send anything about your project. The tools are downloaded later, when the container is created.

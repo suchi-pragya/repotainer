@@ -1,24 +1,111 @@
 ---
 import { SUPPORTED_TOOLS } from "@data/config";
-import Section from "@/components/common/Section.astro";
+
+/** Splits on backticks, so every second part is code. */
+const parts = (source: string) => source.split("`");
 ---
 
-<Section aria-labelledby="supported-tools-title">
-  <div class="mx-auto max-w-5xl px-6 py-14 sm:px-10 sm:py-20">
-    <h2 id="supported-tools-title" class="font-display text-3xl font-medium tracking-[-0.04em] sm:text-4xl">
-      Supported tools
-    </h2>
-    <p class="mt-2 text-foreground-2">What Repotainer recognizes in your project files.</p>
-
-    <ul class="mt-6 grid gap-x-10 gap-y-4 border-t border-border pt-5 sm:grid-cols-3">
+<div class="tools">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Tool</th>
+        <th scope="col">Detected from</th>
+      </tr>
+    </thead>
+    <tbody>
       {
         SUPPORTED_TOOLS.map(({ name, evidence }) => (
-          <li>
-            <h3 class="font-display text-lg font-medium">{name}</h3>
-            <p class="mt-1 text-sm leading-6 text-foreground-2">{evidence}</p>
-          </li>
+          <tr id={name.toLowerCase().replace(".", "")}>
+            <th scope="row">{name}</th>
+            <td data-label="Detected from">
+              <ul>
+                {evidence.map((source) => (
+                  <li>{parts(source).map((part, index) => (index % 2 ? <code>{part}</code> : part))}</li>
+                ))}
+              </ul>
+            </td>
+          </tr>
         ))
       }
-    </ul>
-  </div>
-</Section>
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .tools {
+    overflow-x: auto;
+    margin: var(--space-xl) 0;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-paper-2);
+  }
+
+  table {
+    margin: 0;
+  }
+
+  th,
+  td {
+    padding: var(--space-md) var(--space-lg);
+  }
+
+  tr > :first-child {
+    width: 30%;
+  }
+
+  code {
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tbody th {
+    color: var(--color-ink);
+    font-size: var(--text-md);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: 40rem) {
+    tbody tr {
+      border-top: 0;
+      border-bottom: 1px solid var(--color-rule);
+      padding: var(--space-md);
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    tbody th {
+      display: block;
+      border: 0;
+      width: auto;
+      padding: 0 !important;
+    }
+
+    td {
+      margin-top: var(--space-xs);
+      padding: 0;
+    }
+
+    td::before {
+      display: block;
+      color: var(--color-ink-3);
+      font-size: var(--text-sm);
+      content: attr(data-label);
+    }
+  }
+</style>

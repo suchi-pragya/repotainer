@@ -193,7 +193,7 @@ Update path validation, repository inspection, the command and its tests, and th
 | [src/repotainer/scanning/repository.py](../../src/repotainer/scanning/repository.py) | Modify | Return the absolute scan root and whether it has a real `.git` directory. Treat an absent `.git` entry as missing, propagate other metadata errors, and retire the ancestor lookup. |
 | [src/repotainer/cli.py](../../src/repotainer/cli.py) | Modify | Register the inventory handler as the single Typer command. Keep `repotainer.cli:main` as the installed entry point. Remove the subcommand registration and the help-on-empty root callback. |
 | `src/repotainer/commands/detect.py` | Modify | Adapt the handler to accept the optional directory, report local Git status, supply the large-scan callback, and render the summary or an error. Remove `--allow-no-git`. |
-| [tests/test_repository.py](../../tests/test_repository.py) | Modify | Replace tests for the old Git prerequisite and ancestor lookup with tests for the new inspection contract and main command. Use `CliRunner` to verify explicit and omitted directory arguments. |
+| [tests/cli/](../../tests/cli/) | Modify | Replace tests for the old Git prerequisite and ancestor lookup with tests for the new inspection contract and main command. Use `CliRunner` to verify explicit and omitted directory arguments. |
 | [README.md](../../README.md) | Modify | Describe the actual installed invocation and inventory behavior. |
 | [docs/designs/repository-inspection.md](repository-inspection.md) | Modify | Reconcile the current source contracts with the updated inspection and CLI. |
 | `docs/designs/repository-inventory.md` | Modify | Record the implemented matcher behavior, verification results, and observed scan measurements. |

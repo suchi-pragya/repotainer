@@ -13,8 +13,11 @@ export const SITE: SiteConfig = {
   lang: "en",
 }
 
+/** Shown on the supported-tools page. Backticks mark code. */
 export const SUPPORTED_TOOLS = [
-  { name: "Python", evidence: "Version requirements and pins" },
-  { name: "uv", evidence: "uv.lock files" },
-  { name: "Poetry", evidence: "Poetry configuration in pyproject.toml" },
+  { name: "Python", evidence: ["`pyproject.toml`", "`.python-version`", "`uv.lock`", "`poetry.lock`"] },
+  { name: "uv", evidence: ["`uv.lock`"] },
+  { name: "Poetry", evidence: ["`poetry.lock`", "`[tool.poetry]` in `pyproject.toml`"] },
+  { name: "Node.js", evidence: ["`package.json`", "`.nvmrc`", "`.node-version`"] },
+  { name: "pnpm", evidence: ["`pnpm-lock.yaml`", "`pnpm-workspace.yaml`", "pnpm settings in `package.json`"] },
 ]

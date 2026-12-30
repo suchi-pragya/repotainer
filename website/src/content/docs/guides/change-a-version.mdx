@@ -1,0 +1,39 @@
+---
+title: Change a tool or version
+description: Update the environment after you have generated it.
+order: 3
+---
+
+The generated files are yours to edit. Repotainer does not need to run again unless you want it to.
+
+## Edit mise.toml
+
+This is the quickest way to change one version or add a tool that Repotainer does not detect.
+
+```toml title="mise.toml"
+[tools]
+python = "3.13"
+uv = "latest"
+```
+
+Then install the change from a terminal inside the container:
+
+```bash
+mise install
+```
+
+Commit `mise.toml` so everyone else gets the change. The [mise documentation](https://mise.jdx.dev/dev-tools/) lists the tools and version formats it accepts.
+
+## Pin a version
+
+`latest` installs whatever is newest on the day each person creates their container. To give everyone the same release, replace it with a full version number, such as `python = "3.13.2"`.
+
+## Generate it again
+
+If you changed what your project declares, such as `requires-python` in `pyproject.toml`, you can let Repotainer work out the versions again:
+
+```bash
+uvx repotainer
+```
+
+Your files already exist, so it asks before replacing them. Answering yes for `mise.toml` replaces the whole file, including your own edits. See [Use it with an existing setup](/docs/guides/existing-setup).

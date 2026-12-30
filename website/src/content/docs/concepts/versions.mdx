@@ -1,0 +1,51 @@
+---
+title: How versions are chosen
+description: How Repotainer turns the versions your files declare into one version for each tool.
+order: 2
+---
+
+A project can mention the same tool in several places. Repotainer collects every mention and looks for a version that satisfies them all.
+
+## When the files agree
+
+If `pyproject.toml` accepts Python 3.12 or newer and `.python-version` says 3.13, then 3.13 satisfies both. That is what you get.
+
+When only a range is declared, the choice depends on the tool:
+
+| Declared | Chosen | Why |
+| --- | --- | --- |
+| Python `>=3.12` | `3.12` | It starts from the lowest version you accept |
+| Node.js `^24.0.0` | `24` | The newest release in the allowed line |
+| Node.js `>=22` | `lts` | With no upper limit, the current long-term release is a stable choice |
+
+## When one file counts for more
+
+Some declarations are more specific than others. If two disagree, the one with the higher priority wins, and Repotainer tells you what it set aside.
+
+```text title="Terminal"
+Warning: python: conflicting declarations; using the highest-priority evidence
+  pyproject.toml 'project.requires-python' = '>=3.13'
+  Set aside: .python-version = '3.12'
+```
+
+These are the places a version can come from:
+
+| Tool | Highest priority | Then |
+| --- | --- | --- |
+| Python | `requires-python` or Poetry's `python` constraint | `.python-version` |
+| Node.js | `.nvmrc`, `.node-version`, or `devEngines.runtime` | `engines.node` |
+| pnpm | `devEngines.packageManager` | `packageManager`, and after that `engines.pnpm` |
+
+Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
+
+## When you decide
+
+If two files with the same priority disagree, there is no right answer to infer. Repotainer lists each candidate with the file behind it and waits for you to choose. You can also choose `latest`.
+
+This needs a terminal you can type in. In a script or a CI job, Repotainer stops with an error rather than guess.
+
+## When nothing is declared
+
+A lockfile shows that you use a tool but not which version you expect. In that case Repotainer asks for `latest`. It does the same, with a warning, when a version is written in a way it cannot understand.
+
+`latest` is looked up when the container is created, so it can change over time. You can [pin a version](/docs/guides/change-a-version#pin-a-version) instead.

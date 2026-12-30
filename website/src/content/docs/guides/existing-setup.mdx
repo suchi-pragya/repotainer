@@ -1,0 +1,50 @@
+---
+title: Use it with an existing setup
+description: Run Repotainer in a project that already has a dev container or a mise.toml, without losing your work.
+order: 1
+---
+
+import Callout from "@/components/docs/Callout.astro"
+
+You can run Repotainer in a project that already has some of the files it writes. It creates what is missing and asks before it replaces anything.
+
+## See what would change
+
+A dry run asks the same questions and shows the same files, but saves nothing. It is a safe way to start.
+
+```bash
+uvx repotainer --dry-run
+```
+
+## Answer the prompts
+
+Repotainer treats its files as two groups and asks about each one separately.
+
+| Group | Files |
+| --- | --- |
+| Dev Container scaffold | The three files in `.devcontainer/` |
+| Mise configuration | `mise.toml` |
+
+If any file in a group exists, you are asked about the whole group. You can answer in three ways:
+
+- **No** keeps your files. This is the default. Files missing from that group are not created either.
+- **Yes** replaces the existing files in the group and creates the missing ones.
+- **Preview** shows the full proposed contents, then asks again.
+
+If no file in a group exists, Repotainer creates the group without asking.
+
+<Callout title="Files are replaced, not merged" tone="warning">
+
+Answering yes to the Mise configuration removes any extra tools, tasks, or settings you added to `mise.toml`. Commit your changes first, so you can compare the result and bring back anything you still need.
+
+</Callout>
+
+## Keep your container and add the tools
+
+To keep a container configuration you have customized, answer **No** to the first question and **Yes** to the second. You get a new `mise.toml`, and your `.devcontainer/` directory stays as it is.
+
+Your own container then needs [mise](https://mise.jdx.dev/) installed and has to run `mise install`. The [generated files](/docs/reference/generated-files) show one way to do both.
+
+## If something goes wrong
+
+If a file cannot be written, Repotainer undoes the changes from that run and restores the files it had replaced. If it cannot restore one, it tells you where the backup is.

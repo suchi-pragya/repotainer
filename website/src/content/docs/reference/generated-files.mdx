@@ -1,0 +1,64 @@
+---
+title: Generated files
+description: The contents of each file Repotainer writes, and what each part is for.
+order: 3
+---
+
+Repotainer writes four files. Only `mise.toml` depends on your project. The other three are always the same.
+
+## mise.toml
+
+Lists the tools to install. [mise](https://mise.jdx.dev/) is a tool manager that reads this file and installs the right version of each one.
+
+```toml title="mise.toml"
+[tools]
+python = "3.12"
+uv = "latest"
+```
+
+If Repotainer detects nothing, it still writes the file with an empty `[tools]` section for you to fill in.
+
+## devcontainer.json
+
+Tells your editor how to create the container. It builds the image from the `Dockerfile`, then runs `setup.sh` once.
+
+```json title=".devcontainer/devcontainer.json"
+{
+  "build": {
+    "context": ".",
+    "dockerfile": "Dockerfile"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh"
+}
+```
+
+This is the place to add editor extensions, forwarded ports, or other [dev container settings](https://containers.dev/implementors/json_reference/).
+
+## Dockerfile
+
+Starts from an Ubuntu image made for development, copies in mise, and turns it on in both Bash and Zsh.
+
+```dockerfile title=".devcontainer/Dockerfile"
+FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04
+
+COPY --from=jdxcode/mise /usr/local/bin/mise /usr/local/bin/
+
+RUN echo 'eval "$(mise activate bash)"' >> /home/vscode/.bashrc && \
+    echo 'eval "$(mise activate zsh)"' >> /home/vscode/.zshrc
+```
+
+System packages your project needs, such as database client libraries, belong here.
+
+## setup.sh
+
+Moves to the top of the project and installs everything in `mise.toml`.
+
+```bash title=".devcontainer/setup.sh"
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+mise install
+```
+
+To install your project's dependencies at the same time, add that command at the end, such as `uv sync`.

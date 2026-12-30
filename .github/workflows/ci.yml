@@ -32,3 +32,18 @@ jobs:
         uses: j178/prek-action@v2
         with:
           extra-args: --all-files --skip no-commit-to-branch
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.9"
+      - name: Run unit tests
+        run: uv run --locked python -m unittest discover -s tests

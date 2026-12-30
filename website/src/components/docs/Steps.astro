@@ -1,0 +1,78 @@
+---
+/** Wrap a Markdown numbered list to set it as a sequence of large steps. */
+---
+
+<div class="steps"><slot /></div>
+
+<style>
+  .steps {
+    margin-top: var(--space-lg);
+  }
+
+  .steps :global(> ol) {
+    margin: 0;
+    padding: 0;
+    counter-reset: step;
+    list-style: none;
+  }
+
+  .steps :global(> ol > li) {
+    position: relative;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 var(--space-xl) calc(2rem + var(--space-md));
+    counter-increment: step;
+  }
+
+  .steps :global(> ol > li)::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: var(--rule-hair) solid var(--color-rule-2);
+    border-radius: var(--radius-input);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    content: counter(step);
+  }
+
+  .steps :global(> ol > li:not(:last-child))::after {
+    position: absolute;
+    top: 2rem;
+    bottom: 0;
+    left: 1rem;
+    width: 1px;
+    background: var(--color-rule);
+    content: "";
+  }
+
+  .steps :global(> ol > li > :is(h2, h3)) {
+    margin-top: 0;
+    font-size: var(--text-xl);
+    line-height: 2rem;
+    text-wrap: balance;
+  }
+
+  .steps :global(> ol > li > * + *) {
+    margin-top: var(--space-sm);
+  }
+
+  @media (max-width: 40rem) {
+    .steps :global(> ol > li) {
+      padding-left: 0;
+    }
+
+    .steps :global(> ol > li > :is(h2, h3)) {
+      padding-left: calc(2rem + var(--space-sm));
+    }
+
+    .steps :global(> ol > li:not(:last-child))::after {
+      display: none;
+    }
+  }
+</style>

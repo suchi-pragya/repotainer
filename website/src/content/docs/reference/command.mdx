@@ -1,0 +1,43 @@
+---
+title: Command
+description: The arguments, options, and exit codes of the repotainer command.
+order: 2
+---
+
+```bash
+uvx repotainer [path] [options]
+```
+
+## Argument
+
+| Argument | What it does |
+| --- | --- |
+| `path` | The directory to scan and write to. Defaults to the current directory |
+
+The path must be an existing directory. A symbolic link to a directory is not accepted.
+
+## Options
+
+| Option | What it does |
+| --- | --- |
+| `--dry-run` | Shows the files it would write, without writing them |
+| `--install-completion` | Installs completion for your shell |
+| `--show-completion` | Prints the completion script |
+| `--help` | Shows the built-in help |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Finished, including when you chose to keep your existing files |
+| `1` | You declined to continue a large scan |
+| `2` | Stopped by an error, a cancelled prompt, or a question it could not ask |
+
+## Without a terminal
+
+In a script or CI job, Repotainer cannot ask questions. It behaves this way instead:
+
+- Missing files are created, unless they belong to a group that already has files.
+- Existing files are never replaced.
+- A version conflict that needs your choice stops the run with code `2`.
+- A scan of more than 1,000 files and directories also stops with code `2`.

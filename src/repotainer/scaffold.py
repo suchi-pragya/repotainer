@@ -1,6 +1,7 @@
 """Plan and write the scaffold files at the selected project root."""
 
 import os
+import re
 import stat
 import tomllib
 from dataclasses import dataclass
@@ -8,9 +9,10 @@ from importlib.resources import files
 from pathlib import Path
 from shutil import copy2, copymode, rmtree
 from tempfile import NamedTemporaryFile, mkdtemp
+from unicodedata import category
 
+from repotainer.detection import BUILTIN_REGISTRY, ToolRegistry
 from repotainer.detection.readers import FILE_SIZE_LIMIT
-from repotainer.version_resolution import is_python_request
 
 _DEVCONTAINER = Path(".devcontainer")
 _DOCKERFILE = _DEVCONTAINER / "Dockerfile"
@@ -18,6 +20,7 @@ _SETUP = _DEVCONTAINER / "setup.sh"
 _CONFIG = _DEVCONTAINER / "devcontainer.json"
 _MISE = Path("mise.toml")
 _CONTAINER_FILES = (_DOCKERFILE, _SETUP, _CONFIG)
+_BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 type _FileIdentity = tuple[int, int]
 type _ScaffoldEntries = tuple[tuple[Path, bytes], ...]
@@ -105,34 +108,57 @@ def inspect_scaffold(root: Path) -> ScaffoldDestinations:
     return ScaffoldDestinations(root, frozenset(existing), _identity(directory_stat) if directory_stat else None)
 
 
-def existing_mise_tools(destinations: ScaffoldDestinations) -> tuple[tuple[str, str | None], ...] | None:
+def existing_mise_tools(
+    destinations: ScaffoldDestinations, *, registry: ToolRegistry = BUILTIN_REGISTRY
+) -> tuple[tuple[str, str | None], ...] | None:
     """Read the tool table for the preview, without loading Mise configuration."""
     try:
         with (destinations.root / _MISE).open("rb") as stream:
             contents = stream.read(FILE_SIZE_LIMIT + 1)
         if len(contents) > FILE_SIZE_LIMIT:
             return None
-        tools = tomllib.loads(contents.decode()).get("tools", {})
+        tools = tomllib.loads(contents.decode("utf-8-sig")).get("tools", {})
     except OSError, UnicodeError, tomllib.TOMLDecodeError:
         return None
     if not isinstance(tools, dict):
         return None
     return tuple(
-        (name, value if isinstance(value, str) and (value == "latest" or is_python_request(value)) else None)
+        (name, value if isinstance(value, str) and _valid_request(registry, name, value) else None)
         for name, value in sorted(tools.items())
     )
 
 
-def _valid_request(tool: str, request: str) -> bool:
-    if tool == "python":
-        return request == "latest" or is_python_request(request)
-    return tool == "uv" and request == "latest"
+def _single_line(text: str) -> bool:
+    return bool(text) and all(category(char) not in {"Cc", "Cs", "Zl", "Zp"} for char in text)
 
 
-def plan_scaffold(destinations: ScaffoldDestinations, tool_requests: ToolRequests = ()) -> ScaffoldPlan:
+def _valid_request(registry: ToolRegistry, tool: str, request: str) -> bool:
+    definition = registry.get(tool)
+    return (
+        definition is not None
+        and definition.installation is not None
+        and _single_line(tool)
+        and _single_line(request)
+        and definition.installation.validate_request(request)
+    )
+
+
+def _toml_string(value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def _tool_line(tool: str, request: str) -> str:
+    key = tool if _BARE_KEY.fullmatch(tool) else _toml_string(tool)
+    return f"{key} = {_toml_string(request)}\n"
+
+
+def plan_scaffold(
+    destinations: ScaffoldDestinations, tool_requests: ToolRequests = (), *, registry: ToolRegistry = BUILTIN_REGISTRY
+) -> ScaffoldPlan:
     seen: set[str] = set()
     for tool, request in tool_requests:
-        if tool in seen or not _valid_request(tool, request):
+        if tool in seen or not _valid_request(registry, tool, request):
             raise ValueError(f"invalid or duplicate Mise request for {tool!r}")
         seen.add(tool)
 
@@ -140,7 +166,7 @@ def plan_scaffold(destinations: ScaffoldDestinations, tool_requests: ToolRequest
     payloads = []
     for path in (_DOCKERFILE, _SETUP, _MISE, _CONFIG):
         if path == _MISE:
-            tool_lines = "".join(f'{tool} = "{request}"\n' for tool, request in sorted(tool_requests))
+            tool_lines = "".join(_tool_line(tool, request) for tool, request in sorted(tool_requests))
             payloads.append((path, f"[tools]\n{tool_lines}".encode()))
             continue
         try:
