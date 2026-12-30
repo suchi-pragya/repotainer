@@ -18,4 +18,5 @@ export const SUPPORTED_TOOLS = [
   { name: "uv", evidence: "uv.lock files" },
   { name: "Poetry", evidence: "poetry.lock files and pyproject.toml configuration" },
   { name: "Node.js", evidence: "package.json, .nvmrc, and .node-version" },
+  { name: "pnpm", evidence: "pnpm-lock.yaml, pnpm-workspace.yaml, and package.json" },
 ]

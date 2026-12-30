@@ -1,5 +1,3 @@
-from collections.abc import Mapping
-
 from repotainer.detection.model import (
     EntryReader,
     Evidence,
@@ -16,9 +14,8 @@ from repotainer.detection.rules.node_versions import (
     parse_range,
     validate_request,
 )
+from repotainer.detection.rules.package_json import PACKAGE_JSON, dev_engine, engine
 from repotainer.scanning.inventory import InventoryEntry
-
-_PACKAGE_JSON = Selector(filename="package.json")
 
 
 def _package_json(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
@@ -57,40 +54,28 @@ def _node_version(entry: InventoryEntry, reader: EntryReader) -> Evidence | None
 
 
 def _dev_engines(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
-    manifest = reader.read_json(entry)
-    engines = manifest.get("devEngines") if manifest is not None else None
-    runtime = engines.get("runtime") if isinstance(engines, Mapping) else None
-    candidates = runtime if isinstance(runtime, tuple) else (runtime,)
-    versions = [item.get("version") for item in candidates if isinstance(item, Mapping) and item.get("name") == "node"]
-    # npm accepts a runtime that matches any entry. An entry without a version accepts every version.
-    declared = [version for version in versions if isinstance(version, str) and version.strip()]
-    if not declared or len(declared) != len(versions):
-        return None
-    return Evidence(entry.relative_path, ("devEngines", "runtime"), " || ".join(declared))
+    declared = dev_engine(entry, reader, "runtime", "node")
+    # The file already establishes presence, so an entry that accepts every version adds nothing.
+    return declared if declared is not None and declared.value is not None else None
 
 
 def _engines(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
-    manifest = reader.read_json(entry)
-    engines = manifest.get("engines") if manifest is not None else None
-    version = engines.get("node") if isinstance(engines, Mapping) else None
-    if isinstance(version, str) and version.strip():
-        return Evidence(entry.relative_path, ("engines", "node"), version)
-    return None
+    return engine(entry, reader, "node")
 
 
 NODE_TOOL = ToolDefinition(
     "node",
     "Node.js",
-    presence=(Rule("node-package-json", (_PACKAGE_JSON,), _package_json),),
+    presence=(Rule("node-package-json", (PACKAGE_JSON,), _package_json),),
     installation=InstallationPolicy(
         validate_request,
         (
             (
                 VersionSource("nvmrc", Selector(filename=".nvmrc"), _nvmrc, parse_nvmrc),
                 VersionSource("node-version", Selector(filename=".node-version"), _node_version, parse_node_version),
-                VersionSource("dev-engines", _PACKAGE_JSON, _dev_engines, parse_range),
+                VersionSource("dev-engines", PACKAGE_JSON, _dev_engines, parse_range),
             ),
-            (VersionSource("engines", _PACKAGE_JSON, _engines, parse_range),),
+            (VersionSource("engines", PACKAGE_JSON, _engines, parse_range),),
         ),
         NODE_VERSIONS,
     ),
