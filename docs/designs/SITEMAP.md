@@ -4,6 +4,7 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [Rust tool rule](rust-tool-rule.md) | 2026-12-31 | Rust detection, `rust-toolchain.toml` channels, `rust-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](rust-tool-rule.md#implementation-verification) |
 | [Go tool rule](go-tool-rule.md) | 2026-12-31 | Go detection, `go.mod` and `go.work` lines, `.go-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](go-tool-rule.md#implementation-verification) |
 | [pnpm tool rule](pnpm-tool-rule.md) | 2026-12-30 | pnpm detection, `package.json` declarations, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](pnpm-tool-rule.md#implementation-verification) |
 | [Node.js tool rule](nodejs-tool-rule.md) | 2026-12-30 | Node.js detection, npm ranges, version files, Mise requests, JSON reader | Agreed in conversation. No EGM review | Implemented and [verified locally](nodejs-tool-rule.md#implementation-verification) |

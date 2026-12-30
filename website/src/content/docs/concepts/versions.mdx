@@ -18,6 +18,7 @@ When only a range is declared, the choice depends on the tool:
 | Node.js `^24.0.0` | `24` | The newest release in the allowed line |
 | Node.js `>=22` | `lts` | With no upper limit, the current long-term release is a stable choice |
 | Go `go 1.24` | `1.24` | It starts from the lowest version you accept |
+| Rust `rust-version = "1.85"` | `1.85` | It starts from the lowest version you accept |
 
 ## When one file counts for more
 
@@ -37,6 +38,7 @@ These are the places a version can come from:
 | Node.js | `.nvmrc`, `.node-version`, or `devEngines.runtime` | `engines.node` |
 | pnpm | `devEngines.packageManager` | `packageManager`, and after that `engines.pnpm` |
 | Go | `go` or `toolchain` line in `go.mod` or `go.work` | `.go-version` |
+| Rust | `channel` in `rust-toolchain.toml` | `rust-version` in `Cargo.toml` |
 
 Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
 
