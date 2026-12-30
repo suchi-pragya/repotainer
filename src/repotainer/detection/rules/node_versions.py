@@ -12,8 +12,7 @@ type Interval = tuple[Version, Version]
 
 LTS = "lts"
 # The release Mise resolved `lts` to on 2026-12-30. `lts` only moves forward, so it
-# stays a lower bound for `lts` and `latest` when it ages. Update it with _LTS_LINES and
-# _NEWEST_RELEASES.
+# stays a lower bound for `lts` and `latest` when it ages. Update it with _LTS_LINES.
 LTS_FLOOR = (26, 15, 1)
 _LTS_LINES = {
     "argon": 4,
@@ -32,33 +31,6 @@ _LTS_LINES = {
 _NEXT_LINE = LTS_FLOOR[0] + 1
 # Released lines in order of preference: LTS lines, other lines, then 0.x. Node.js never released 1.x to 3.x.
 _RELEASED_LINES = (*range(_NEXT_LINE - 1, 3, -2), *range(_NEXT_LINE - 2, 4, -2), 0)
-# The newest release in each line on 2026-12-30, as (minor, patch).
-_NEWEST_RELEASES = {
-    0: (12, 18),
-    4: (9, 1),
-    5: (12, 0),
-    6: (17, 1),
-    7: (10, 1),
-    8: (17, 0),
-    9: (11, 2),
-    10: (24, 1),
-    11: (15, 0),
-    12: (22, 12),
-    13: (14, 0),
-    14: (21, 3),
-    15: (14, 0),
-    16: (20, 2),
-    17: (9, 1),
-    18: (20, 8),
-    19: (9, 0),
-    20: (20, 2),
-    21: (7, 3),
-    22: (24, 0),
-    23: (11, 1),
-    24: (24, 0),
-    25: (9, 0),
-    26: (15, 1),
-}
 
 # node-semver rejects components above JavaScript's largest safe integer.
 _MAX_COMPONENT = 2**53 - 1
@@ -245,21 +217,15 @@ def _intersect(constraints: tuple[Constraint, ...]) -> Constraint | None:
 
 
 def _line_request(line: int, intervals: tuple[Interval, ...]) -> str | None:
-    """Request the newest allowed releases in a line, stopping below an upper bound that known releases reach."""
+    """Request the newest allowed releases in a line, without crossing an upper bound."""
     first, following = _span((line,))
-    allowed = [(start, min(end, following)) for start, end in intervals if start < following and end > first]
-    if not allowed:
+    ends = [min(end, following) for start, end in intervals if start < following and end > first]
+    if not ends:
         return None
-    start, end = allowed[-1]
+    end = ends[-1]
     if end == following:
         return str(line)
     _, minor, patch = end
-    newest = _NEWEST_RELEASES.get(line)
-    if newest is not None and start <= (line, *newest):
-        # A bound past the newest known release can name one that does not exist, so request the line instead.
-        beyond = (minor, patch - 1) > newest if patch else minor - 1 > newest[0]
-        if beyond:
-            return str(line)
     return f"{line}.{minor}.{patch - 1}" if patch else f"{line}.{minor - 1}"
 
 

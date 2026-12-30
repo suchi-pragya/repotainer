@@ -52,13 +52,11 @@ Selection is offline and uses the first rule that applies.
 4. Request the newest allowed LTS line, then the newest allowed line of any other kind, among released lines. The 0.x line comes last. Node.js never released 1.x to 3.x, so a range limited to those has no request and falls back to `latest`.
 5. Request the earliest allowed line after the newest one known.
 
-The LTS floor is `26.15.1`, the release Mise resolved `lts` to on 2026-12-30. `lts` only moves forward, so the floor stays true as it ages. Ranges that start above it, such as `>=28`, request a numbered line until the constant is updated. Update it together with the LTS name table and the table of newest releases.
+The LTS floor is `26.15.1`, the release Mise resolved `lts` to on 2026-12-30. `lts` only moves forward, so the floor stays true as it ages. Ranges that start above it, such as `>=28`, request a numbered line until the constant is updated. Update it together with the LTS name table.
 
 A line request such as `22` lets Mise choose the newest release in that line. If an upper bound cuts through the line, the request stops below it: `<22.12` gives `22.11`, and `<=22.11.0` gives `22.11.0`. A lower bound inside a line does not narrow the request. `^22.12` gives `22`, which assumes that the line has reached the version the project asks for.
 
-An upper bound can also lie past every release in its line. Stopping below `<=22.99.99` would request `22.99.99`, which does not exist and cannot be installed. A table records the newest release in each line on 2026-12-30. If the request would be newer than that release, the rule requests the line instead, so `<=22.99.99` gives `22` and `<24.50` gives `24`. A range that starts after the newest known release, such as `>=24.50 <24.60`, keeps its narrow request because the line would not satisfy it.
-
-The table does not cover gaps between older releases. `<22.11.3` gives `22.11.2`, although `22.11.0` is the only `22.11` release.
+A request that stops below an upper bound follows the project's declaration and is not checked against real releases. `<24.50` gives `24.49`. If that release does not exist, the Mise install fails and the developer corrects the range.
 
 | Evidence | Request |
 | --- | --- |
@@ -69,7 +67,6 @@ The table does not cover gaps between older releases. `<22.11.3` gives `22.11.2`
 | `engines` `^22.12`, `.nvmrc` `22` | `22` |
 | `engines` `>=22`, `.nvmrc` `20.11.0` | `20.11.0`, with a warning that `engines` was set aside |
 | `engines` `>=18 <40` | `26` |
-| `engines` `>=18 <=22.99.99` | `22` |
 
 ### Moving aliases
 
@@ -88,7 +85,6 @@ A named line such as `lts/jod` is the whole `22` line and requests `22`. It can 
 - Bun-only projects also have a `package.json`, so they get Node.js too.
 - An old nested `.nvmrc` can override the root's `engines.node`. The warning names both files, and a scan of a narrower directory avoids it.
 - `lts` and `latest` move, so two containers built at different times can get different releases. A pin in `.nvmrc` avoids this.
-- A line requested because its bound lies past the newest known release can later pass that bound. For example, `<24.50` requests `24`, which would leave the range if `24.50.0` were released.
 - Monorepos whose packages declare incompatible `engines.node` ranges need a decision, and an unattended run exits with status `2`.
 - From Node.js 27, every line becomes LTS. The rule prefers even lines only among the releases known today. It requests the earliest allowed later line because newer ones may not exist yet. [Node.js release schedule](https://github.com/nodejs/Release)
 
@@ -102,5 +98,3 @@ Verified on 2026-12-30 in the uncommitted working tree based on `8fe3d697`, usin
 - Dry runs on six sample projects gave the expected requests for `package.json` alone, `>=18`, `^20 || ^22`, a compatible pin, a pin that sets `engines` aside, and an unattended tier 1 conflict.
 
 Those checks did not install a Node.js version or build a Dev Container.
-
-The handling of bounds past the newest release was added later on 2026-12-30. The full suite passed again, and dry runs gave `22` for `>=18 <=22.99.99` and `24` for `>=20 <24.50`. Mise 2026.12.22 installed both, as `22.24.0` and `24.24.0`. No Dev Container was built.

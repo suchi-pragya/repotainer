@@ -157,15 +157,9 @@ class NodeVersionTests(unittest.TestCase):
             ((engines(">=20 <22.0.0"),), "20"),
             ((engines(">=22 <22.12"), nvmrc("22")), "22.11"),
             ((engines("22.1 || 22.5"),), "22.5"),
-            # Bounds past the newest known release in a line
-            ((engines(">=18 <=22.99.99"),), "22"),
-            ((engines(">=20 <24.50"),), "24"),
-            ((engines(">=16 <=18.20.9"),), "18"),
-            ((engines(">=16 <=18.20.8"),), "18.20.8"),
-            ((engines(">=16 <18.21"),), "18.20"),
-            ((engines(">=16 <18.22"),), "18"),
-            ((engines(">=22 <22.99"), nvmrc("22")), "22"),
-            ((engines(">=24.50 <24.60"),), "24.59"),
+            # Upper bounds are followed without checking which releases exist
+            ((engines(">=20 <24.50"),), "24.49"),
+            ((engines(">=18 <=22.99.99"),), "22.99.99"),
             # Aliases
             ((nvmrc("node"),), "latest"),
             ((nvmrc("lts/*"),), "lts"),
