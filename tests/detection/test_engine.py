@@ -316,17 +316,17 @@ class EngineTests(ProjectTestCase):
             ),
         )
 
-    def test_empty_inventory_and_test_only_go_rule(self) -> None:
+    def test_empty_inventory_and_test_only_rule(self) -> None:
         self.assertIs(BUILTIN_RULES, RULES_PACKAGE_REGISTRY)
         self.assertEqual(detect(self.inventory(), BUILTIN_RULES), DetectionResult((), ()))
-        self.write("go.mod")
+        self.write("example.mod")
         inventory = self.inventory()
 
-        def go_module(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
-            return (("go", Evidence(entry.relative_path)),)
+        def example_module(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
+            return (("example", Evidence(entry.relative_path)),)
 
-        go_rule = Rule("go-module", (Selector(filename="go.mod"),), go_module)
+        example_rule = Rule("example-module", (Selector(filename="example.mod"),), example_module)
         with patch.object(Path, "open", side_effect=AssertionError("presence rule opened the file")):
-            result = detect(inventory, (*BUILTIN_RULES, go_rule))
+            result = detect(inventory, (*BUILTIN_RULES, example_rule))
             self.assertEqual(detect(inventory, BUILTIN_RULES), DetectionResult((), ()))
-        self.assertEqual(result, DetectionResult((ToolEvidence("go", (Evidence(("go.mod",)),)),), ()))
+        self.assertEqual(result, DetectionResult((ToolEvidence("example", (Evidence(("example.mod",)),)),), ()))

@@ -4,6 +4,11 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [Java and Maven tool rules](java-maven-tool-rule.md) | 2026-12-31 | Java and Maven detection, `pom.xml` levels, version files, Maven Wrapper, XML reader, Gradle-only projects | Requested in conversation. No EGM review | Implemented and [verified locally](java-maven-tool-rule.md#implementation-verification) |
+| [Bun tool rule](bun-tool-rule.md) | 2026-12-31 | Bun detection, `package.json` declarations, `.bun-version`, Node.js alongside Bun, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](bun-tool-rule.md#implementation-verification) |
+| [Yarn tool rule](yarn-tool-rule.md) | 2026-12-31 | Yarn detection, `yarnPath`, `package.json` declarations, Yarn 1 lockfiles, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](yarn-tool-rule.md#implementation-verification) |
+| [Rust tool rule](rust-tool-rule.md) | 2026-12-31 | Rust detection, `rust-toolchain.toml` channels, `rust-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](rust-tool-rule.md#implementation-verification) |
+| [Go tool rule](go-tool-rule.md) | 2026-12-31 | Go detection, `go.mod` and `go.work` lines, `.go-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](go-tool-rule.md#implementation-verification) |
 | [pnpm tool rule](pnpm-tool-rule.md) | 2026-12-30 | pnpm detection, `package.json` declarations, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](pnpm-tool-rule.md#implementation-verification) |
 | [Node.js tool rule](nodejs-tool-rule.md) | 2026-12-30 | Node.js detection, npm ranges, version files, Mise requests, JSON reader | Agreed in conversation. No EGM review | Implemented and [verified locally](nodejs-tool-rule.md#implementation-verification) |
 | [Tool version rules and evidence precedence](tool-version-rules.md) | 2026-12-30 | Tool rule registry, version formats, precedence, resolution, Mise requests | Author approved by Suchi Pragya | Implemented and [verified locally](tool-version-rules.md#implementation-verification) |

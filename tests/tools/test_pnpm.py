@@ -125,7 +125,7 @@ class PnpmProjectTests(ProjectTestCase):
                 {"package.json": {"packageManager": "pnpm@9.15.0+sha512.abc", "engines": {"node": "^22"}}},
                 {"node": "22", "pnpm": "9.15.0"},
             ),
-            ({"package.json": {"packageManager": "yarn@4.5.0"}}, {"node": "latest"}),
+            ({"package.json": {"packageManager": "npm@11.0.0"}}, {"node": "latest"}),
         )
         for index, (files, expected) in enumerate(cases):
             with self.subTest(files=files):

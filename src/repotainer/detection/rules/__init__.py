@@ -11,11 +11,17 @@ from repotainer.detection.model import (
     ToolDefinition,
     VersionSource,
 )
+from repotainer.detection.rules.bun import BUN_TOOL
+from repotainer.detection.rules.go import GO_TOOL
+from repotainer.detection.rules.java import JAVA_TOOL
+from repotainer.detection.rules.maven import MAVEN_TOOL
 from repotainer.detection.rules.node import NODE_TOOL
 from repotainer.detection.rules.pnpm import PNPM_TOOL
 from repotainer.detection.rules.poetry import POETRY_TOOL
 from repotainer.detection.rules.python import PYTHON_TOOL
+from repotainer.detection.rules.rust import RUST_TOOL
 from repotainer.detection.rules.uv import UV_TOOL
+from repotainer.detection.rules.yarn import YARN_TOOL
 from repotainer.scanning.inventory import InventoryEntry
 
 
@@ -65,5 +71,17 @@ class ToolRegistry:
         return self._tools.get(tool)
 
 
-BUILTIN_REGISTRY = ToolRegistry((PYTHON_TOOL, UV_TOOL, POETRY_TOOL, NODE_TOOL, PNPM_TOOL))
+BUILTIN_REGISTRY = ToolRegistry((
+    PYTHON_TOOL,
+    UV_TOOL,
+    POETRY_TOOL,
+    NODE_TOOL,
+    PNPM_TOOL,
+    YARN_TOOL,
+    BUN_TOOL,
+    GO_TOOL,
+    RUST_TOOL,
+    JAVA_TOOL,
+    MAVEN_TOOL,
+))
 BUILTIN_RULES = BUILTIN_REGISTRY.rules

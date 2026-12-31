@@ -15,7 +15,7 @@ from repotainer.detection.model import (
     TomlValue,
     ToolEvidence,
 )
-from repotainer.detection.readers import FILE_SIZE_LIMIT
+from repotainer.detection.readers import FILE_SIZE_LIMIT, START_SIZE
 from repotainer.scanning.inventory import InventoryEntry
 from tests.support import ProjectTestCase
 
@@ -95,6 +95,19 @@ class ReaderTests(ProjectTestCase):
             result.tools, (ToolEvidence("config", (Evidence(("exact.toml",)), Evidence(("valid.toml",)))),)
         )
         self.assertEqual(result.diagnostics, (Diagnostic(("over.toml",), "toml", "too-large"),))
+
+    def test_start_ignores_the_size_limit_and_a_split_character(self) -> None:
+        self.write("cut", b"a" * (START_SIZE - 1) + "é".encode() * FILE_SIZE_LIMIT)
+        self.write("damaged", b"\xff")
+
+        def start(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
+            return (("start", Evidence(entry.relative_path, value=reader.read_start(entry))),)
+
+        result = detect(
+            self.inventory(), (Rule("start", (Selector(filename="cut"), Selector(filename="damaged")), start),)
+        )
+        self.assertEqual([item.value for item in result.tools[0].evidence], ["a" * (START_SIZE - 1), None])
+        self.assertEqual(result.diagnostics, (Diagnostic(("damaged",), "text", "invalid-utf8"),))
 
     def test_reports_disappeared_file_and_unreadable_file(self) -> None:
         missing = self.write("missing.txt")
@@ -183,4 +196,34 @@ class ReaderTests(ProjectTestCase):
         self.assertEqual(
             result.diagnostics,
             tuple(Diagnostic(path, "json", reasons.get(path[0], "invalid-json")) for path in paths),
+        )
+
+    def test_xml_reads_declared_encodings_and_reports_failures_once(self) -> None:
+        contents = {
+            "latin": '<?xml version="1.0" encoding="ISO-8859-1"?><project>é</project>'.encode("latin-1"),
+            "marked": b"\xef\xbb\xbf<project/>",
+            "encoding": b"<project>\xff</project>",
+            "entity": b'<!DOCTYPE project [<!ENTITY a "b">]><project>&a;</project>',
+            "large": b" " * (FILE_SIZE_LIMIT + 1),
+            "malformed": b"<project>",
+            "unknown": b'<?xml version="1.0" encoding="no-such-encoding"?><project/>',
+        }
+        for name, content in contents.items():
+            self.write(f"{name}.xml", content)
+
+        def root(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
+            element = reader.read_xml(entry)
+            self.assertIs(reader.read_xml(entry), element)
+            return () if element is None else (("xml", Evidence(entry.relative_path, value=element.text)),)
+
+        result = detect(self.inventory(), (Rule("xml", (Selector(extension=".xml"),), root),))
+        self.assertEqual(
+            result.tools, (ToolEvidence("xml", (Evidence(("latin.xml",), value="é"), Evidence(("marked.xml",)))),)
+        )
+        self.assertEqual(
+            result.diagnostics,
+            tuple(
+                Diagnostic((f"{name}.xml",), "xml", "too-large" if name == "large" else "invalid-xml")
+                for name in ("encoding", "entity", "large", "malformed", "unknown")
+            ),
         )

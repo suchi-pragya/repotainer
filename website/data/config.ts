@@ -20,4 +20,13 @@ export const SUPPORTED_TOOLS = [
   { name: "Poetry", evidence: ["`poetry.lock`", "`[tool.poetry]` in `pyproject.toml`"] },
   { name: "Node.js", evidence: ["`package.json`", "`.nvmrc`", "`.node-version`"] },
   { name: "pnpm", evidence: ["`pnpm-lock.yaml`", "`pnpm-workspace.yaml`", "pnpm settings in `package.json`"] },
+  { name: "Yarn", evidence: ["`yarn.lock`", "`.yarnrc.yml`", "Yarn settings in `package.json`"] },
+  {
+    name: "Bun",
+    evidence: ["`bun.lock`", "`bun.lockb`", "`bunfig.toml`", "`.bun-version`", "Bun settings in `package.json`"],
+  },
+  { name: "Go", evidence: ["`go.mod`", "`go.work`", "`.go-version`"] },
+  { name: "Rust", evidence: ["`Cargo.toml`", "`rust-toolchain.toml`"] },
+  { name: "Java", evidence: ["`pom.xml`", "`.java-version`", "`.sdkmanrc`"] },
+  { name: "Maven", evidence: ["`pom.xml`", "`maven-wrapper.properties`", "`.sdkmanrc`"] },
 ]

@@ -8,6 +8,18 @@ from repotainer.scanning.inventory import InventoryEntry
 PACKAGE_JSON = Selector(filename="package.json")
 
 
+def package_manager(entry: InventoryEntry, reader: EntryReader, name: str) -> Evidence | None:
+    """Extract the version from `<name>@<version>+<hash>`, leaving out the hash."""
+    manifest = reader.read_json(entry)
+    declared = manifest.get("packageManager") if manifest is not None else None
+    if not isinstance(declared, str):
+        return None
+    declared_name, _, version = declared.strip().partition("@")
+    if declared_name != name:
+        return None
+    return Evidence(entry.relative_path, ("packageManager",), version.partition("+")[0] or None)
+
+
 def dev_engine(entry: InventoryEntry, reader: EntryReader, field: str, name: str) -> Evidence | None:
     """Extract a named `devEngines` entry, without a value if it accepts every version."""
     manifest = reader.read_json(entry)
