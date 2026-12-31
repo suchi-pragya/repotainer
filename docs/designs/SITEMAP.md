@@ -4,6 +4,7 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [Bun tool rule](bun-tool-rule.md) | 2026-12-31 | Bun detection, `package.json` declarations, `.bun-version`, Node.js alongside Bun, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](bun-tool-rule.md#implementation-verification) |
 | [Yarn tool rule](yarn-tool-rule.md) | 2026-12-31 | Yarn detection, `yarnPath`, `package.json` declarations, Yarn 1 lockfiles, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](yarn-tool-rule.md#implementation-verification) |
 | [Rust tool rule](rust-tool-rule.md) | 2026-12-31 | Rust detection, `rust-toolchain.toml` channels, `rust-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](rust-tool-rule.md#implementation-verification) |
 | [Go tool rule](go-tool-rule.md) | 2026-12-31 | Go detection, `go.mod` and `go.work` lines, `.go-version`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](go-tool-rule.md#implementation-verification) |

@@ -82,7 +82,7 @@ A named line such as `lts/jod` is the whole `22` line and requests `22`. It can 
 
 ## Trade-offs
 
-- Bun-only projects also have a `package.json`, so they get Node.js too.
+- Bun-only projects also have a `package.json`, so they get Node.js too. The [Bun tool rule](bun-tool-rule.md#bun-and-nodejs) explains why.
 - An old nested `.nvmrc` can override the root's `engines.node`. The warning names both files, and a scan of a narrower directory avoids it.
 - `lts` and `latest` move, so two containers built at different times can get different releases. A pin in `.nvmrc` avoids this.
 - Monorepos whose packages declare incompatible `engines.node` ranges need a decision, and an unattended run exits with status `2`.

@@ -11,6 +11,7 @@ from repotainer.detection.model import (
     ToolDefinition,
     VersionSource,
 )
+from repotainer.detection.rules.bun import BUN_TOOL
 from repotainer.detection.rules.go import GO_TOOL
 from repotainer.detection.rules.node import NODE_TOOL
 from repotainer.detection.rules.pnpm import PNPM_TOOL
@@ -75,6 +76,7 @@ BUILTIN_REGISTRY = ToolRegistry((
     NODE_TOOL,
     PNPM_TOOL,
     YARN_TOOL,
+    BUN_TOOL,
     GO_TOOL,
     RUST_TOOL,
 ))

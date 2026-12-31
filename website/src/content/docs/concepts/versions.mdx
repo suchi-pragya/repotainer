@@ -38,6 +38,7 @@ These are the places a version can come from:
 | Node.js | `.nvmrc`, `.node-version`, or `devEngines.runtime` | `engines.node` |
 | pnpm | `devEngines.packageManager` | `packageManager`, and after that `engines.pnpm` |
 | Yarn | `yarnPath` in `.yarnrc.yml` | `packageManager`, `devEngines.packageManager`, `engines.yarn`, and a Yarn 1 `yarn.lock`, in that order |
+| Bun | `devEngines.runtime` | `devEngines.packageManager`, `packageManager`, `.bun-version`, and `engines.bun`, in that order |
 | Go | `go` or `toolchain` line in `go.mod` or `go.work` | `.go-version` |
 | Rust | `channel` in `rust-toolchain.toml` | `rust-version` in `Cargo.toml` |
 

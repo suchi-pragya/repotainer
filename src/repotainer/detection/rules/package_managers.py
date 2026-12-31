@@ -1,4 +1,4 @@
-"""Version syntax and offline request selection shared by pnpm and Yarn."""
+"""Version syntax and offline request selection shared by pnpm, Yarn, and Bun."""
 
 import re
 
