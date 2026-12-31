@@ -11,7 +11,9 @@ from shutil import copy2, copymode, rmtree
 from tempfile import NamedTemporaryFile, mkdtemp
 from unicodedata import category
 
+from repotainer.agents import AGENTS, Agent
 from repotainer.detection import BUILTIN_REGISTRY, ToolRegistry
+from repotainer.detection.model import LATEST
 from repotainer.detection.readers import FILE_SIZE_LIMIT
 
 _DEVCONTAINER = Path(".devcontainer")
@@ -20,6 +22,7 @@ _SETUP = _DEVCONTAINER / "setup.sh"
 _CONFIG = _DEVCONTAINER / "devcontainer.json"
 _MISE = Path("mise.toml")
 _CONTAINER_FILES = (_DOCKERFILE, _SETUP, _CONFIG)
+_AGENT_IDS = frozenset(agent.id for agent in AGENTS)
 _BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 type _FileIdentity = tuple[int, int]
@@ -123,7 +126,7 @@ def existing_mise_tools(
     if not isinstance(tools, dict):
         return None
     return tuple(
-        (name, value if isinstance(value, str) and _valid_request(registry, name, value) else None)
+        (name, value if isinstance(value, str) and _known_request(registry, name, value) else None)
         for name, value in sorted(tools.items())
     )
 
@@ -143,18 +146,38 @@ def _valid_request(registry: ToolRegistry, tool: str, request: str) -> bool:
     )
 
 
+def _known_request(registry: ToolRegistry, tool: str, request: str) -> bool:
+    return _valid_request(registry, tool, request) or (tool in _AGENT_IDS and request == LATEST)
+
+
 def _toml_string(value: str) -> str:
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
 
 
-def _tool_line(tool: str, request: str) -> str:
+def _tool_line(tool: str, request: str, options: str = "") -> str:
     key = tool if _BARE_KEY.fullmatch(tool) else _toml_string(tool)
-    return f"{key} = {_toml_string(request)}\n"
+    value = _toml_string(request)
+    return f"{key} = {{ version = {value}, {options} }}\n" if options else f"{key} = {value}\n"
+
+
+def _tool_lines(tool_requests: ToolRequests, agents: tuple[Agent, ...]) -> str:
+    lines = {tool: _tool_line(tool, request) for tool, request in tool_requests}
+    for agent in agents:
+        lines[agent.id] = _tool_line(agent.id, LATEST, agent.options)
+    node_users = [agent.label for agent in agents if agent.needs_node]
+    if node_users and "node" not in lines:
+        verb = "needs" if len(node_users) == 1 else "need"
+        lines["node"] = f"# Added because {' and '.join(node_users)} {verb} Node.js.\n{_tool_line('node', LATEST)}"
+    return "".join(line for _, line in sorted(lines.items()))
 
 
 def plan_scaffold(
-    destinations: ScaffoldDestinations, tool_requests: ToolRequests = (), *, registry: ToolRegistry = BUILTIN_REGISTRY
+    destinations: ScaffoldDestinations,
+    tool_requests: ToolRequests = (),
+    *,
+    agents: tuple[Agent, ...] = (),
+    registry: ToolRegistry = BUILTIN_REGISTRY,
 ) -> ScaffoldPlan:
     seen: set[str] = set()
     for tool, request in tool_requests:
@@ -166,8 +189,7 @@ def plan_scaffold(
     payloads = []
     for path in (_DOCKERFILE, _SETUP, _MISE, _CONFIG):
         if path == _MISE:
-            tool_lines = "".join(_tool_line(tool, request) for tool, request in sorted(tool_requests))
-            payloads.append((path, f"[tools]\n{tool_lines}".encode()))
+            payloads.append((path, f"[tools]\n{_tool_lines(tool_requests, agents)}".encode()))
             continue
         try:
             payloads.append((path, bundled.joinpath(path.name).read_bytes()))

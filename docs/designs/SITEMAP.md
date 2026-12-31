@@ -4,6 +4,7 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [AI agent selection](agent-selection.md) | 2026-12-31 | AI agent signs, agent question in the wizard, unattended runs, Mise requests | Agreed in conversation. No EGM review | Implemented and [verified locally](agent-selection.md#implementation-verification) |
 | [Gradle tool rule](gradle-tool-rule.md) | 2026-12-31 | Gradle detection, Gradle Wrapper, Java versions in build scripts, daemon file, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](gradle-tool-rule.md#implementation-verification) |
 | [Java and Maven tool rules](java-maven-tool-rule.md) | 2026-12-31 | Java and Maven detection, `pom.xml` levels, version files, Maven Wrapper, XML reader | Requested in conversation. No EGM review | Implemented and [verified locally](java-maven-tool-rule.md#implementation-verification) |
 | [Bun tool rule](bun-tool-rule.md) | 2026-12-31 | Bun detection, `package.json` declarations, `.bun-version`, Node.js alongside Bun, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](bun-tool-rule.md#implementation-verification) |

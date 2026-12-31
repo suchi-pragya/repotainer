@@ -176,3 +176,38 @@ class TerminalTests(CliTestCase):
         session.press(b"1\n")
         self.assertEqual(session.finish(), 0, session.output)
         self.assertEqual(self.tools(), {"python": "3.12"})
+
+    def test_space_marks_agents_and_enter_confirms(self) -> None:
+        self.write("CLAUDE.md")
+        for columns in (80, 40):
+            with self.subTest(columns=columns):
+                session = self.start(columns=columns)
+                session.wait_for("q Quit")
+                self.assertIn("› [ ] Antigravity CLI", session.output)
+                self.assertIn("  [x] Claude Code", session.output)
+                session.press(b" ", then="› [x] Antigravity CLI")
+                session.press(DOWN, then="› [x] Claude Code")
+                # Other keys do nothing here, unlike the shortcuts in the other menus.
+                session.press(b"3 ", then="› [ ] Claude Code")
+                session.press(ENTER)
+                self.assertEqual(session.finish(), 0, session.output)
+                self.assertIn("Selected AI agents: Antigravity CLI", session.output)
+                self.assertEqual(self.tools(), {"antigravity-cli": "latest"})
+                self.assertEqual(termios.tcgetattr(session.slave), session.before)
+                (self.root / "mise.toml").unlink()
+                for path in (self.root / ".devcontainer").iterdir():
+                    path.unlink()
+
+    def test_agent_question_can_be_typed_or_left(self) -> None:
+        self.write("CLAUDE.md")
+        session = self.start()
+        session.wait_for("q Quit")
+        session.press(b"q")
+        self.assertEqual(session.finish(), 2, session.output)
+        self.assertFalse((self.root / "mise.toml").exists())
+        session = self.start(columns=25)
+        session.wait_for("q to quit")
+        self.assertIn("[x] 2. Claude Code", session.output)
+        session.press(b"3\n")
+        self.assertEqual(session.finish(), 0, session.output)
+        self.assertEqual(self.tools(), {"codex": "latest"})

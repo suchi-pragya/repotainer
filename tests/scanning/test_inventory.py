@@ -141,6 +141,9 @@ class InventoryTests(unittest.TestCase):
             self.skipTest(str(error))
         with patch.object(Path, "open", side_effect=AssertionError("file opened")):
             self.assertEqual(self.names(), {"package.json", "source", "source/keep.txt"})
+            inventory = self.inventory()
+        assert inventory is not None
+        self.assertEqual(inventory.root_links, (".gitignore", "broken"))
 
     def test_ignore_errors_and_invalid_patterns(self) -> None:
         self.rules("# comment\nthing[[:digit:]].txt\n")

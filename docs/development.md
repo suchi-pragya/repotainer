@@ -95,6 +95,8 @@ The home page demo repeats part of the version rules in [`playground-model.ts`](
 
 When adding a built-in detector, add it to the [supported-tools list](../website/data/config.ts), which feeds the documentation's Supported tools page. Record the evidence it reads. Add its version sources, in priority order, to [How versions are chosen](../website/src/content/docs/concepts/versions.mdx), and its name to the README.
 
+AI agents are listed separately in [`agents.py`](../src/repotainer/agents.py). When adding or changing one, check its signs in its official documentation, install it in a container, and update the [AI agents guide](../website/src/content/docs/guides/ai-agents.mdx).
+
 ## Publishing a package release
 
 Choose and apply the version bump locally. For a patch release, run:

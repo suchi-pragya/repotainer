@@ -209,6 +209,28 @@ class Terminal:
                 return "preview"
             self.line("Choose Yes, No, or Preview." if preview else "Choose Yes or No.", err=True)
 
+    def choose_many(self, question: str, labels: tuple[str, ...], marked: set[int], *, summary: str = "") -> set[int]:
+        """Return the indexes of the chosen labels, starting from the marked ones."""
+        marked = set(marked)
+        choices = tuple((str(number), label, ()) for number, label in enumerate(labels, 1))
+        while True:
+            answer = self.ask(
+                question,
+                (summary,) if summary else (),
+                "Enter the numbers to include, or none. Leave blank to keep the marked ones",
+                choices=choices,
+                summary=summary,
+                marked=marked,
+            ).lower()
+            if not answer:
+                return marked
+            if answer == "none":
+                return set()
+            numbers = answer.replace(",", " ").split()
+            if numbers and all(number in {value for value, _, _ in choices} for number in numbers):
+                return {int(number) - 1 for number in numbers}
+            self.line(f"Enter numbers from 1 to {len(labels)}, or none.", err=True)
+
     def ask(
         self,
         question: str,
@@ -217,7 +239,9 @@ class Terminal:
         *,
         choices: tuple[Choice, ...] = (),
         summary: str = "",
+        marked: set[int] | None = None,
     ) -> str:
+        """Return the answer. With `marked`, Space updates the marks and an empty answer accepts them."""
         with self._redraw_region(keys=bool(choices)) as region:
             if region is not None:
                 fd, size, resized = region
@@ -234,6 +258,7 @@ class Terminal:
                                 focus,
                                 typed,
                                 max(1, size.columns - 1),
+                                marked,
                             )
                         else:
                             self._question(
@@ -252,7 +277,12 @@ class Terminal:
                         if not choices:
                             return self._readline()
                         answer, focus, typed, redraw = self._pick_input(
-                            fd, focus, typed, len(choices), lambda: not resized() and self._same_size(fd, size)
+                            fd,
+                            focus,
+                            typed,
+                            len(choices),
+                            lambda: not resized() and self._same_size(fd, size),
+                            marked,
                         )
                     finally:
                         if not resized() and self._same_size(fd, size):
@@ -262,9 +292,17 @@ class Terminal:
                             self.stderr.write("\r\n")
                         self.stderr.flush()
                     if not redraw:
-                        if not answer and not typed:
+                        if not answer and not typed and marked is None:
                             return choices[focus][0]
                         return answer
+        if marked is not None:
+            details = (
+                *details,
+                *(
+                    f"  [{'x' if index in marked else ' '}] {index + 1}. {label}"
+                    for index, (_, label, _) in enumerate(choices)
+                ),
+            )
         self._question(question, details, options + " · q to quit")
         return self._readline()
 
@@ -276,6 +314,7 @@ class Terminal:
         focus: int,
         typed: str,
         width: int,
+        marked: set[int] | None,
     ) -> None:
         self.error.print(width=width)
         self.error.print(Text(display_text(question), "bold"), width=width)
@@ -283,13 +322,18 @@ class Terminal:
             self.error.print(Text(display_text(summary), "dim"), width=width)
         for index, (_, label, _) in enumerate(choices):
             marker = "› " if index == focus else "  "
+            if marked is not None:
+                marker += "[x] " if index in marked else "[ ] "
             self.error.print(Text(marker + display_text(label), PRIMARY if index == focus else ""), width=width)
-        footer = f"Shortcut: {display_text(typed[-10:])}" if typed else "↑/↓ Move · Enter Select · q Quit"
+        if marked is not None:
+            footer = "↑/↓ Move · Space Select · Enter Confirm · q Quit"
+        else:
+            footer = f"Shortcut: {display_text(typed[-10:])}" if typed else "↑/↓ Move · Enter Select · q Quit"
         self.error.print(Text(footer, "dim"), width=width)
 
     @staticmethod
     def _pick_input(
-        fd: int, focus: int, typed: str, count: int, can_redraw: Callable[[], bool]
+        fd: int, focus: int, typed: str, count: int, can_redraw: Callable[[], bool], marked: set[int] | None
     ) -> tuple[str, int, str, bool]:
         while True:
             key = os.read(fd, 1)
@@ -310,6 +354,10 @@ class Terminal:
                     typed = ""
                 else:
                     continue
+            elif marked is not None:
+                if key != b" ":
+                    continue
+                marked ^= {focus}
             elif key in (b"\x7f", b"\b"):
                 typed = typed[:-1]
             elif b" " <= key <= b"~" and len(typed) <= 256:

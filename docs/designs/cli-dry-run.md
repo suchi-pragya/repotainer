@@ -7,7 +7,7 @@
 
 ## Overview
 
-`repotainer --dry-run [PATH]` rehearses scaffold generation for the selected directory. In a terminal, the developer answers the same version and replacement questions as during generation. The final report shows the effect of each answer and the full proposed contents of all four scaffold files. Dry run leaves the project untouched.
+`repotainer --dry-run [PATH]` rehearses scaffold generation for the selected directory. In a terminal, the developer answers the same version and replacement questions as during generation. The final report shows the effect of each answer and the full proposed contents of all four scaffold files. Dry run leaves the project untouched. It also asks the later [AI agent question](agent-selection.md#dry-run-and-unattended-runs).
 
 ## The problem
 

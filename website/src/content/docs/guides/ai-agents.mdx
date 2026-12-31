@@ -1,0 +1,65 @@
+---
+title: Add AI agents
+description: Choose which command-line AI agents to install in the container.
+order: 4
+---
+
+import Callout from "@/components/docs/Callout.astro"
+
+If your project has files for AI agents, Repotainer asks which command-line agents to install in the container. Projects without such files do not get this question.
+
+## Choose from the list
+
+```text title="The question"
+Which AI agents should the Dev Container include?
+Found AGENTS.md, CLAUDE.md
+› [ ] Antigravity CLI
+  [x] Claude Code
+  [ ] Codex
+  [ ] Copilot CLI
+  [ ] Gemini CLI (adds Node.js)
+  [ ] IBM Bob (adds Node.js)
+  [ ] Kiro CLI
+  [ ] OpenCode
+  [ ] Pi
+↑/↓ Move · Space Select · Enter Confirm · q Quit
+```
+
+Agents that your project has files for are already marked. Press Space to change a mark and Enter to confirm. To install none, clear every mark first.
+
+## What marks an agent
+
+Repotainer looks for these files in the directory you run it on. It only checks that they exist.
+
+| Agent | Marked if the project has |
+| --- | --- |
+| Antigravity CLI | `GEMINI.md`, or `rules/`, `hooks.json`, or `mcp_config.json` in `.agents/` |
+| Claude Code | `CLAUDE.md` or `.claude/` |
+| Codex | `.codex/` |
+| Copilot CLI | `.github/copilot/settings.json` |
+| Gemini CLI | `.geminiignore`, or `settings.json`, `commands/`, or `skills/` in `.gemini/` |
+| IBM Bob | `.bob/` |
+| Kiro CLI | `.kiro/` |
+| OpenCode | `opencode.json`, `opencode.jsonc`, or `.opencode/` |
+| Pi | `.pi/` |
+
+`AGENTS.md`, `.agents/`, and `.github/copilot-instructions.md` are shared by several agents or editors. They show the list without marking anything. Files that `.gitignore` excludes do not count.
+
+## What gets installed
+
+Each agent you choose is added to `mise.toml` as `latest`. Gemini CLI and IBM Bob run on Node.js, so Repotainer adds it if your project does not already use it:
+
+```toml title="mise.toml"
+[tools]
+# Added because IBM Bob needs Node.js.
+node = "latest"
+"npm:@ibm/bob" = "latest"
+```
+
+If your project already sets a Node.js version, that version is kept. IBM Bob needs Node.js 22.15 or later.
+
+<Callout title="Signing in is up to you">
+
+Repotainer installs the agents but does not sign you in. Start the agent inside the container and follow its instructions. You may have to sign in again after rebuilding the container.
+
+</Callout>

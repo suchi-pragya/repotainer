@@ -99,7 +99,7 @@ The ignore scope is the scan root and its descendants, including for a scan that
 
 - Keep built-in exclusions in one scanner policy so new names can be added in one place. Exclude `.git` entries, and prune directories named `.venv` or `node_modules` at any depth. These exclusions take precedence over `.gitignore` negations. Other virtual environments and dependency directories can be excluded by repository rules.
 - Include hidden paths subject to ordinary exclusion rules. For example, `.python-version` and `.devcontainer/devcontainer.json` can be significant inputs for later stages.
-- Skip symlinks before adding entries or descending. This applies to links to files or directories, broken links, and symlinked `.gitignore` files. Leave their targets unread.
+- Skip symlinks before adding entries or descending. This applies to links to files or directories, broken links, and symlinked `.gitignore` files. Leave their targets unread. Links directly in the scan root are recorded by name, outside the catalog, for [AI agent signs](agent-selection.md#detection-rules).
 - Continue walking into nested repositories and checked-out submodules when ordinary exclusion rules allow it. Keep the original scan root, apply applicable ignore rules from within that boundary, and skip each nested `.git` entry. Scan only files present on disk. An uninitialized submodule contributes no manifests, and the scanner never initializes or fetches it.
 - Skip special filesystem entries such as FIFOs and sockets without opening them.
 - Report an unreadable directory or applicable `.gitignore` with its path and fail the scan. A partial inventory can hide declarations a later rule needs.
