@@ -1,6 +1,6 @@
 # Repository inventory
 
-- Updated: 2026-11-21
+- Updated: 2026-12-31
 - Author: Suchi Pragya
 - Review status: The author approved the A-01 and A-02 resolutions. Implementation decisions for the remaining cases are recorded below and have not had a follow-up EGM review.
 - Implementation state: Implemented in the working tree. See [Repository inspection](repository-inspection.md) for the source contract and [Implementation verification](#implementation-verification) for the checks.
@@ -106,7 +106,7 @@ The ignore scope is the scan root and its descendants, including for a scan that
 
 Count directories pruned during traversal and show that count in the scan summary. Each pruned directory accounts for its entire subtree. The scanner counts it at the point it skips it and leaves descendants unread. A skipped file or symlink does not add to the directory count.
 
-Use Repotainer's own matcher built on standard-library `pathlib`. Repotainer controls directory scope, precedence, and pruning. Git is used only to verify test fixtures.
+Use Repotainer's own matcher built on the standard library. Repotainer controls directory scope, precedence, and pruning. Git is used only to verify test fixtures.
 
 ### Catalog storage and lifetime
 
@@ -163,7 +163,7 @@ Scanning reads directory entries, file metadata, and applicable `.gitignore` con
 
 ## Open questions
 
-- **Scan limits.** The measurements below cover flat directories. Measure more deeply nested or rule-heavy trees if they show noticeable delay or memory growth before the retained-entry prompt.
+- **Scan limits.** The time still grows with the number of entries multiplied by the number of rules that apply. Look at this again if a scan takes noticeably long before the retained-entry prompt.
 
 ## Detailed Implementation Plan
 
@@ -203,7 +203,7 @@ Run `uv run python -m unittest discover -s tests`, `uv run repotainer --help`, a
 
 ### Scoped ignore matching
 
-Parse each `.gitignore` into ordered rules with their source lines, scope, exclusion or re-inclusion effect, directory-only flag, and normalized pattern. For each entry, supply its path relative to the rule file's directory and its kind. Use `PurePosixPath.full_match()` with explicit case sensitivity for normalized globs. The parser handles Git escape syntax before passing a pattern to `pathlib`. Keep the directory-only flag separate because `pathlib` drops trailing slashes. [Python `full_match()`](https://docs.python.org/3.14/library/pathlib.html#pathlib.PurePath.full_match)
+Parse each `.gitignore` into ordered rules with their source lines, scope, exclusion or re-inclusion effect, directory-only flag, and normalized pattern. For each entry, supply its path relative to the rule file's directory and its kind. Compile each path component once, when the file is read. A component without wildcards is compared as plain text, and any other becomes a regular expression that must match the whole name. A bare pattern such as `*.log` is checked only against the entry's own name. Until 2026-12-31 the matcher called `PurePosixPath.full_match()` for every component of every rule, which made [large scans slow](#faster-ignore-matching).
 
 | Supported rule | Behavior |
 | --- | --- |
@@ -213,7 +213,7 @@ Parse each `.gitignore` into ordered rules with their source lines, scope, exclu
 | Negation | An unescaped leading `!` explicitly re-includes a matching entry. The last applicable match wins within an ignore file. |
 | Comments, blank lines, and escaping | Skip comments and blank lines. Honor backslash escapes such as `\#notes`, `\!important`, and `literal\*.txt`. Strip unescaped trailing spaces and preserve escaped trailing spaces. |
 
-Read `.gitignore` as UTF-8 with optional BOM and accept LF or CRLF. A regular ignore file still supplies rules if a rule excludes its own catalog entry. Use case-sensitive matching and count filename bytes for `?` and bracket expressions. `pathlib` handles ordinary component globs and the matcher uses regular expressions to preserve escape meaning inside character classes. Malformed patterns such as a dangling backslash or unclosed character class do not match. Unsupported POSIX character classes stop the scan with the file path and line number. A read or decoding failure stops the scan and reports the affected path.
+Read `.gitignore` as UTF-8 with optional BOM and accept LF or CRLF. A regular ignore file still supplies rules if a rule excludes its own catalog entry. Use case-sensitive matching and count filename bytes for `?` and bracket expressions. Malformed patterns such as a dangling backslash or unclosed character class do not match. Unsupported POSIX character classes stop the scan with the file path and line number. A read or decoding failure stops the scan and reports the affected path.
 
 For one rule set, return exclusion, explicit re-inclusion, or no match as distinct outcomes. A re-inclusion in a deeper file can override a matching parent rule. A no-match result passes the decision to the next shallower rule set.
 
@@ -278,3 +278,19 @@ Measured the scanner using `perf_counter` and `tracemalloc` on two temporary fla
 | 10,000 ignored logs, 20 retained files, one `.gitignore`, one built-in directory exclusion | 10,022 | 21 | 1 | 0.300 s | 0.14 MiB |
 
 These are local fixture measurements. The mostly ignored scan used less catalog memory and still spent time applying ignore rules. The measurements do not establish limits for deeper trees, different filesystems, or larger rule sets.
+
+### Faster ignore matching
+
+Verified on 2026-12-31 in an uncommitted working tree based on `0d356c51`, with Python 3.14 on Linux.
+
+- All 310 public repositories in the evaluation sample gave the same entries, the same number of skipped directories, and the same root links before and after the change.
+- The old and new matchers gave the same answer for about 620,000 random combinations of patterns and paths.
+- A regression test scans 902 entries against about 1,800 rules.
+
+| Scan | Before | After |
+| --- | --- | --- |
+| `Puchaczov/Musoq`, 24,003 entries and 286 lines of ignore rules | 121 s | 1.9 s |
+| `SuperMonster003/AutoJs6`, 16,245 entries | 34 s | 0.8 s |
+| All 310 repositories, added together | 306 s | 8 s |
+
+Each time is one run with six scans in parallel, so treat them as approximate.
