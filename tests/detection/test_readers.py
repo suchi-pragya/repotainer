@@ -15,7 +15,7 @@ from repotainer.detection.model import (
     TomlValue,
     ToolEvidence,
 )
-from repotainer.detection.readers import FILE_SIZE_LIMIT
+from repotainer.detection.readers import FILE_SIZE_LIMIT, START_SIZE
 from repotainer.scanning.inventory import InventoryEntry
 from tests.support import ProjectTestCase
 
@@ -95,6 +95,19 @@ class ReaderTests(ProjectTestCase):
             result.tools, (ToolEvidence("config", (Evidence(("exact.toml",)), Evidence(("valid.toml",)))),)
         )
         self.assertEqual(result.diagnostics, (Diagnostic(("over.toml",), "toml", "too-large"),))
+
+    def test_start_ignores_the_size_limit_and_a_split_character(self) -> None:
+        self.write("cut", b"a" * (START_SIZE - 1) + "é".encode() * FILE_SIZE_LIMIT)
+        self.write("damaged", b"\xff")
+
+        def start(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
+            return (("start", Evidence(entry.relative_path, value=reader.read_start(entry))),)
+
+        result = detect(
+            self.inventory(), (Rule("start", (Selector(filename="cut"), Selector(filename="damaged")), start),)
+        )
+        self.assertEqual([item.value for item in result.tools[0].evidence], ["a" * (START_SIZE - 1), None])
+        self.assertEqual(result.diagnostics, (Diagnostic(("damaged",), "text", "invalid-utf8"),))
 
     def test_reports_disappeared_file_and_unreadable_file(self) -> None:
         missing = self.write("missing.txt")

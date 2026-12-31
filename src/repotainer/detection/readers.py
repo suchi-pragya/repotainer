@@ -1,3 +1,4 @@
+import codecs
 import json
 import stat
 import tomllib
@@ -12,6 +13,7 @@ from repotainer.detection.model import Diagnostic, JsonValue, TomlValue, is_path
 from repotainer.scanning.inventory import InventoryEntry
 
 FILE_SIZE_LIMIT = 1024 * 1024
+START_SIZE = 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +32,11 @@ class MatchedEntryReader:
     def read_text(self, entry: InventoryEntry) -> str | None:
         self._check_entry(entry)
         return self._text
+
+    def read_start(self, entry: InventoryEntry) -> str | None:
+        """Return up to the first 1 KiB, whatever the size of the file."""
+        self._check_entry(entry)
+        return self._start
 
     def read_toml(self, entry: InventoryEntry) -> Mapping[str, TomlValue] | None:
         self._check_entry(entry)
@@ -50,6 +57,18 @@ class MatchedEntryReader:
             self._diagnose("text", content)
             return None
         return content
+
+    @cached_property
+    def _start(self) -> str | None:
+        content = self._read_bytes(START_SIZE)
+        if not isinstance(content, _Failure):
+            try:
+                # The cut can fall inside a character, which the incremental decoder leaves out.
+                return codecs.getincrementaldecoder("utf-8")().decode(content)
+            except UnicodeDecodeError:
+                content = _Failure("invalid-utf8")
+        self._diagnose("text", content)
+        return None
 
     @cached_property
     def _toml(self) -> Mapping[str, TomlValue] | None:
@@ -87,27 +106,27 @@ class MatchedEntryReader:
 
     @cached_property
     def _decoded(self) -> str | _Failure:
-        content = self._read_bytes()
+        content = self._read_bytes(FILE_SIZE_LIMIT + 1)
         if isinstance(content, _Failure):
             return content
+        if len(content) > FILE_SIZE_LIMIT:
+            return _Failure("too-large")
         try:
             return content.decode("utf-8")
         except UnicodeDecodeError:
             return _Failure("invalid-utf8")
 
-    def _read_bytes(self) -> bytes | _Failure:
+    def _read_bytes(self, limit: int) -> bytes | _Failure:
         try:
             path = self._checked_path()
             if isinstance(path, _Failure):
                 return path
             with path.open("rb") as stream:
-                content = stream.read(FILE_SIZE_LIMIT + 1)
+                content = stream.read(limit)
         except FileNotFoundError:
             return _Failure("missing")
         except OSError:
             return _Failure("read-error")
-        if len(content) > FILE_SIZE_LIMIT:
-            return _Failure("too-large")
         return content
 
     def _checked_path(self) -> Path | _Failure:

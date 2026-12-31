@@ -8,7 +8,7 @@
 
 Repotainer detects projects that use pnpm and requests pnpm from Mise, using the version the project declares. The rule uses the shared [tool version contract](tool-version-rules.md). It keeps no list of pnpm releases and does not check whether the requested pnpm works with the requested Node.js. If a declared version cannot be installed or used, the error is for the developer to fix. [Rule](../../src/repotainer/detection/rules/pnpm.py)
 
-Installing project dependencies, Yarn, and npm versions are out of scope.
+Installing project dependencies and npm versions are out of scope. Yarn has [its own rule](yarn-tool-rule.md).
 
 ## Evidence and precedence
 
@@ -57,7 +57,7 @@ A range without an upper bound requests `latest`. Otherwise the request is the n
 
 ## Code shared with Node.js
 
-Both rules read `devEngines` and `engines` through [`package_json.py`](../../src/repotainer/detection/rules/package_json.py). The pnpm rule reuses the npm range parser and intersection in `node_versions.py`, but not the Node.js release lines or aliases.
+Both rules read `devEngines` and `engines` through [`package_json.py`](../../src/repotainer/detection/rules/package_json.py). The pnpm rule reuses the npm range parser and intersection in `node_versions.py`, but not the Node.js release lines or aliases. The [Yarn rule](yarn-tool-rule.md#code-shared-with-pnpm) shares its `packageManager` reader, request selection, and request validation.
 
 ## Implementation verification
 

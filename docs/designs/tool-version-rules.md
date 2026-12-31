@@ -69,7 +69,7 @@ The registry compiles version selectors and extractors into ordinary detection r
 
 Poetry was detection-only when this design was first implemented. The lockfile indicator and the `latest` request were approved on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it.
 
-The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md), the [Go tool rule](go-tool-rule.md), and the [Rust tool rule](rust-tool-rule.md) follow the same pattern.
+The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md), the [Yarn tool rule](yarn-tool-rule.md), the [Go tool rule](go-tool-rule.md), and the [Rust tool rule](rust-tool-rule.md) follow the same pattern.
 
 ### Pass source identity from detection to resolution
 
