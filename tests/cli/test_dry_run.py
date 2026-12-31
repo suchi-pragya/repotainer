@@ -1,3 +1,4 @@
+import re
 from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
@@ -26,7 +27,9 @@ class DryRunTests(CliTestCase):
         with chdir(self.root):
             default = self._invoke_dry_run(self.root, explicit_path=False)
         self.assertEqual(default.stdout_bytes, result.stdout_bytes)
-        self.assertIn("--dry-run", self.runner.invoke(app, ["--help"]).stdout)
+        # GitHub Actions turns on colors, which split the option name.
+        help_text = re.sub(r"\x1b\[[0-9;]*m", "", self.runner.invoke(app, ["--help"]).stdout)
+        self.assertIn("--dry-run", help_text)
         self._assert_generation_matches_preview(self.root, proposals)
 
     def test_dry_run_preserves_payload_whitespace_and_newlines(self) -> None:
