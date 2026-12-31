@@ -17,6 +17,8 @@ _PRE = rf"(a|b|rc)({_COMPONENT})"
 _PIN = re.compile(rf"({_COMPONENT})\.({_COMPONENT})(?:\.({_COMPONENT})(?:{_PRE})?)?")
 _OPERAND = re.compile(rf"([0-9]+(?:\.[0-9]+){{0,2}})(?:{_PRE})?", re.IGNORECASE)
 _CLAUSE = re.compile(r"(===|~=|==|!=|<=|>=|<|>)\s*(\S+)")
+# A name, a string, or a bracket starts an expression. Every version specifier starts with an operator.
+_CODE = re.compile(r"[A-Za-z_'\"(\[{]")
 # Poetry separates alternatives with "|" or "||" and clauses with commas or spaces.
 _POETRY_OR = re.compile(r"\s*\|\|?\s*")
 _POETRY_AND = re.compile(r"(?<!^)(?<![\^~=>< ,]) *(?<!-)[, ](?!-) *(?!,|$)")
@@ -221,6 +223,12 @@ def parse_manifest(value: str) -> _Constraint | ParseFailure:
             assert isinstance(parsed, _Constraint)
             constraints.append(parsed)
     return failure if failure is not None else _combine(tuple(constraints))
+
+
+def parse_setup(value: str) -> _Constraint | ParseFailure:
+    """Parse `python_requires` from a `setup.py`, where the value can also be code."""
+    parsed = parse_manifest(value)
+    return ParseFailure.UNSUPPORTED if parsed == ParseFailure.INVALID and _CODE.match(value) else parsed
 
 
 def _poetry_upper(operator: str, parts: tuple[int, ...]) -> tuple[int, ...]:

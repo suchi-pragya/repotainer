@@ -16,7 +16,7 @@ Only the `.gitignore` files inside that directory are read. Your global Git igno
 
 ## What is read
 
-A lockfile such as `uv.lock` is recognized by its name, and its contents are not needed. Files that can declare a version, such as `pyproject.toml` or `package.json`, are opened and read as data. Nothing in them is run.
+A file such as `uv.lock` or `requirements.txt` is recognized by its name, and its contents are not needed. Files that can declare a version, such as `pyproject.toml`, `setup.py`, or `package.json`, are opened and read as data. Nothing in them is run.
 
 The [supported tools](/docs/reference/supported-tools) page lists every file Repotainer recognizes.
 

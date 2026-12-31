@@ -35,7 +35,7 @@ These are the places a version can come from:
 
 | Tool | Highest priority | Then |
 | --- | --- | --- |
-| Python | `requires-python` or Poetry's `python` constraint | `.python-version` |
+| Python | `requires-python` or Poetry's `python` constraint in `pyproject.toml`, or `python_requires` in `setup.py` | `.python-version` |
 | Node.js | `.nvmrc`, `.node-version`, or `devEngines.runtime` | `engines.node` |
 | pnpm | `devEngines.packageManager` | `packageManager`, and after that `engines.pnpm` |
 | Yarn | `yarnPath` in `.yarnrc.yml` | `packageManager`, `devEngines.packageManager`, `engines.yarn`, and a Yarn 1 `yarn.lock`, in that order |
@@ -48,7 +48,9 @@ These are the places a version can come from:
 
 Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
 
-A Gradle build script is a program, and Repotainer never runs it. It reads a Java version only when the script states it plainly, such as `JavaLanguageVersion.of(17)`. If the script works the version out in code, you get a warning and `latest`. Add a `.java-version` file to choose the version yourself.
+A `setup.py` file is a program, and Repotainer never runs it. It reads `python_requires` only when the script states it plainly, such as `python_requires=">=3.10"`. If the script works the value out in code, you get a warning, and the version comes from `.python-version` or is `latest`. A `requirements.txt` file shows that a project uses Python but does not say which version, so on its own it gives `latest`.
+
+A Gradle build script is also a program, and Repotainer never runs it. It reads a Java version only when the script states it plainly, such as `JavaLanguageVersion.of(17)`. If the script works the version out in code, you get a warning and `latest`. Add a `.java-version` file to choose the version yourself.
 
 Gradle 9 needs Java 17 or newer to run. If your project uses Gradle 9 but declares only an older Java level, add a `.java-version` file with `17` or newer.
 
