@@ -8,7 +8,7 @@
 
 Repotainer detects Gradle projects and requests Gradle and Java from Mise, using the versions the project declares. The rule uses the shared [tool version contract](tool-version-rules.md) and extends the [Java rule](java-maven-tool-rule.md). It keeps no list of current releases and does not check whether the requested Gradle works with the requested Java. [Gradle rule](../../src/repotainer/detection/rules/gradle.py) · [Script reader](../../src/repotainer/detection/rules/gradle_script.py)
 
-Android settings, toolchain vendors, version catalogs, `gradle.properties`, Kotlin's `jvmTarget`, and dependency installation are out of scope.
+Toolchain vendors, the Android SDK, other Android settings, version catalogs, `gradle.properties`, Kotlin's `jvmTarget`, and dependency installation are out of scope.
 
 ## Evidence and precedence
 
@@ -27,6 +27,7 @@ A regular file named `build.gradle`, `settings.gradle`, `gradle-wrapper.properti
 | --- | --- | --- |
 | 1 | `java.toolchain.languageVersion` and `kotlin.jvmToolchain` in a build script | The one Java line that compiles the code. [Toolchains](https://docs.gradle.org/current/userguide/toolchains.html) |
 | 1 | `sourceCompatibility`, `targetCompatibility`, and `options.release` in a build script | The Java level that the code is compiled for. This is a minimum. |
+| 1 | `sourceCompatibility` and `targetCompatibility` in Android's `compileOptions` block | The same minimum for an Android project. |
 | 2 | `toolchainVersion` in `gradle-daemon-jvm.properties` | The one Java line that runs Gradle. [Daemon JVM criteria](https://docs.gradle.org/current/userguide/gradle_daemon.html#sec:daemon_jvm_criteria) |
 | 3 | `.java-version` and `java` in `.sdkmanrc` | The Java that a version manager selects. |
 
@@ -39,13 +40,15 @@ The toolchain ranks above the daemon file because the daemon file normally carri
 A Gradle script is a program, and only Gradle can evaluate all of it. Running it would execute the project's code, so Repotainer never does. It reads a value only when the script states it plainly in a place with one known meaning.
 
 - Every file ending in `.gradle` or `.gradle.kts` is read. Shared settings often live in scripts under `buildSrc` or `build-logic`, and some projects rename their build files.
-- The reader separates comments, strings, and blocks, then looks at assignments. It follows `java`, `kotlin`, and Java compile task blocks, and blocks that apply settings to projects, such as `allprojects`, `subprojects`, and `plugins.withId`.
-- Everything inside another block is skipped, including `if`, loops, functions, `android`, and test launchers. A value there may not apply.
+- The reader separates comments, strings, and blocks, then looks at assignments. It follows `java`, `kotlin`, `android` with its `compileOptions`, and Java compile task blocks, and blocks that apply settings to projects, such as `allprojects`, `subprojects`, and `plugins.withId`.
+- Everything inside another block is skipped, including `if`, loops, functions, other Android settings, and test launchers. A value there may not apply.
 - A variable is followed only when the same script sets it once, to a plain value.
 - A known setting with any other value, such as `libs.versions.java.get()`, stays as written and produces a warning.
 - A script that sets a level for several tasks gives the highest one.
 
 When no Java version can be read, Java is `latest`, as for other tools. If a setting was found but not understood, the warning names the file and the setting. Adding a `.java-version` file fixes the version.
+
+An Android project states its level in `android { compileOptions { ... } }`, or in a `configure<...Extension>` block for one of the Android extensions. It is read like any other level. The Android SDK is not installed, so the generated container cannot build an app without it.
 
 ## Formats
 
@@ -72,6 +75,8 @@ Selection is offline.
 | Toolchain 17 | `java = "17"` |
 | `sourceCompatibility` 1.8 | `java = "8"` |
 | `sourceCompatibility` 11, `.java-version` `17` | `java = "17"` |
+| Android level 17 | `java = "17"` |
+| Android level 1.8 | `java = "8"` |
 | Toolchain 17, daemon file 21 | `java = "17"`, with a warning that the daemon file was set aside |
 | Toolchain 17 in one project, 21 in another | A decision. An unattended run exits with status `2` |
 
@@ -82,9 +87,12 @@ Selection is offline.
 - A toolchain that names a vendor still gets Temurin. Gradle then downloads the named one if the project allows it, and otherwise fails.
 - A daemon file without download links fails when a different toolchain is installed.
 - Scripts in test fixtures and samples count, as they do for other tools.
+- Android's Gradle plugin needs Java 17 to run since version 8.0. An Android project that uses it and declares only level 8 or 11 gets that older Java, and the build stops. This follows the same decision as Gradle 9: the declared version is used, and the project fixes the combination. [Android Gradle plugin 8.0](https://developer.android.com/build/releases/agp-8-0-0-release-notes)
 
 ## Alternatives considered
 
+- **Leave out Android levels below 17.** This was built first, because such a level cannot run a current Android build. It was removed the same day, because Repotainer does not adjust declared versions for what works together.
+- **Choose Java from the Android plugin version.** This needs a table of which plugin works with which Java, and Repotainer keeps none.
 - **Run Gradle to ask for the version.** This gives the exact answer, but it executes the project's code, needs Java and Gradle first, and uses the network.
 - **Search the script with simple text patterns.** This is shorter, but it also finds comments, conditions, and Java versions used only to run tests.
 - **Read only the wrapper.** This leaves Java at `latest` for nearly every Gradle project.
@@ -115,3 +123,18 @@ Verified on 2026-12-31 in the uncommitted working tree based on `22b414fb`, usin
 - The website built, and the Supported tools page lists Gradle.
 
 The containers were not opened in VS Code.
+
+### Android levels
+
+Verified on 2026-12-31 in an uncommitted working tree based on `0d356c51`.
+
+- [Java tests](../../tests/tools/test_java.py) cover the block forms, old and new levels, code, and the generated `mise.toml`.
+- Dry runs on 310 public repositories, without running their code, changed only Java. Eighteen Android projects went from `latest` to the level they state: eleven to 17, one to 21, one to 11, and five to 8. One went from 17 to 21 because one of its modules states 21. No repository needed a new decision.
+- Repotainer generated setups for two small Android projects, and the Dev Containers CLI 0.93.0 built and started both. The check in each one was to list the tasks of the app module, which loads the Android plugin.
+
+| Sample | Java | Gradle | Android plugin | Result |
+| --- | --- | --- | --- | --- |
+| Level 17 | Temurin 17.0.21.1 | 8.13 | 8.13.0 | Loaded. It failed with the newest Java, 27.0.1.1 |
+| Level 1.8 | Temurin 8.0.514 | 9.5.0 | 9.3.1 | Stopped with "Gradle requires JVM 17 or later to run", the limitation above. It loaded with Java 17 and with the newest Java |
+
+No app was built, because that needs the Android SDK. The containers were not opened in VS Code.

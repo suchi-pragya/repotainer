@@ -266,7 +266,29 @@ class JavaProjectTests(ProjectTestCase):
             ("// sourceCompatibility = 17\n/* sourceCompatibility = 17\n*/", {}),
             ('println \'x\'; def text = """\nsourceCompatibility = 17\n"""', {}),
             ("if (ci) { sourceCompatibility = 17 } else { sourceCompatibility = 21 }", {}),
-            ("android { compileOptions { sourceCompatibility = 17 } }", {}),
+            # Android's compile options
+            (
+                "android {\n  compileOptions {\n    sourceCompatibility JavaVersion.VERSION_17\n"
+                "    targetCompatibility = JavaVersion.VERSION_21\n  }\n}",
+                {source: "JavaVersion.VERSION_17", target: "JavaVersion.VERSION_21"},
+            ),
+            ("android.compileOptions.sourceCompatibility = 17", {source: "17"}),
+            ("def jdk = 17\nandroid { compileOptions { sourceCompatibility jdk } }", {source: "17"}),
+            ("configure<LibraryExtension> { compileOptions { sourceCompatibility = 17 } }", {source: "17"}),
+            (
+                "extensions.configure<com.android.build.api.dsl.ApplicationExtension> {\n"
+                "  compileOptions { sourceCompatibility = 17 }\n}",
+                {source: "17"},
+            ),
+            (
+                "android { compileOptions { sourceCompatibility = JavaVersion.VERSION_1_8 } }",
+                {source: "JavaVersion.VERSION_1_8"},
+            ),
+            ("def jdk = 11\nandroid { compileOptions { sourceCompatibility jdk } }", {source: "11"}),
+            ("sourceCompatibility = 8\nandroid { compileOptions { sourceCompatibility = 11 } }", {source: "11"}),
+            ("android { compileOptions { sourceCompatibility = versions.java } }", {source: "versions.java"}),
+            ("android { defaultConfig { sourceCompatibility = 17 } }", {}),
+            ("android { if (ci) { compileOptions { sourceCompatibility = 17 } } }", {}),
             (f"tasks.test {{ javaLauncher = javaToolchains.launcherFor {{ languageVersion = {jdk17} }} }}", {}),
             ("println(java.sourceCompatibility)\nif (sourceCompatibility == 17) println('x')", {}),
             # Braces and slashes inside strings do not change the blocks
@@ -324,6 +346,14 @@ class JavaProjectTests(ProjectTestCase):
             ),
             ({".sdkmanrc": "java=21.0.5-tem\n"}, {"java": "temurin-21.0.5"}),
             ({"build.gradle": "", ".java-version": "21\n"}, {"java": "21", "gradle": "latest"}),
+            (
+                {"app/build.gradle": "android { compileOptions { sourceCompatibility JavaVersion.VERSION_17 } }"},
+                {"java": "17", "gradle": "latest"},
+            ),
+            (
+                {"app/build.gradle": "android { compileOptions { sourceCompatibility JavaVersion.VERSION_1_8 } }"},
+                {"java": "8", "gradle": "latest"},
+            ),
             (
                 {"build.gradle": "sourceCompatibility = '11'\n", ".java-version": "17\n"},
                 {"java": "17", "gradle": "latest"},

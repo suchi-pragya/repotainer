@@ -17,13 +17,18 @@ TARGET_LEVEL = "targetCompatibility"
 RELEASE = "options.release"
 
 _COMPILE = "compile"
+_ANDROID = "android"
 _VARIABLE = "variable"
 _FIELDS = {
     TOOLCHAIN: TOOLCHAIN,
     KOTLIN_TOOLCHAIN: KOTLIN_TOOLCHAIN,
     f"{KOTLIN_TOOLCHAIN}.languageVersion": KOTLIN_TOOLCHAIN,
     f"{_COMPILE}.{RELEASE}": RELEASE,
-    **{f"{prefix}{level}": level for level in (SOURCE_LEVEL, TARGET_LEVEL) for prefix in ("", "java.", f"{_COMPILE}.")},
+    **{
+        f"{prefix}{level}": level
+        for level in (SOURCE_LEVEL, TARGET_LEVEL)
+        for prefix in ("", "java.", f"{_COMPILE}.", f"{_ANDROID}.compileOptions.")
+    },
 }
 
 # Comments and strings come first, so that braces and slashes inside them do not count.
@@ -59,6 +64,10 @@ _TRANSPARENT = re.compile(
     r"|(?:plugins|pluginManager)\.with(?:Id|Plugin|Type)\b[^{}]*"
 )
 _EXTENSION = re.compile(r"(?:extensions\.)?configure\s*[<(]\s*(Java|KotlinJvm)\w*Extension(?:::class|\.class)?\s*[>)]")
+_ANDROID_EXTENSION = re.compile(
+    r"(?:extensions\.)?configure\s*[<(]\s*(?:[a-z]+\.)*"
+    r"(?:Base|Common|Application|BaseAppModule|Library|DynamicFeature|Test)Extension(?:::class|\.class)?\s*[>)]"
+)
 _COMPILE_TASKS = re.compile(
     r"compile\w*Java"
     r"|withType\s*[<(]\s*JavaCompile(?:::class|\.class)?\s*[>)]\s*(?:\(\s*\))?\s*(?:\.\s*(?:configureEach|all))?"
@@ -131,6 +140,8 @@ def _enter(block: str | None, header: str) -> str | None:
     header = _PREFIX.sub("", header, count=1)
     if extension := _EXTENSION.fullmatch(header):
         name = "java" if extension[1] == "Java" else "kotlin"
+    elif _ANDROID_EXTENSION.fullmatch(header):
+        name = _ANDROID
     elif _COMPILE_TASKS.fullmatch(header):
         name = _COMPILE
     elif _TRANSPARENT.fullmatch(header):
