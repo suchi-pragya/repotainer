@@ -42,10 +42,15 @@ These are the places a version can come from:
 | Bun | `devEngines.runtime` | `devEngines.packageManager`, `packageManager`, `.bun-version`, and `engines.bun`, in that order |
 | Go | `go` or `toolchain` line in `go.mod` or `go.work` | `.go-version` |
 | Rust | `channel` in `rust-toolchain.toml` | `rust-version` in `Cargo.toml` |
-| Java | Compiler settings, `java.version`, or `requireJavaVersion` in `pom.xml` | `.java-version` or `.sdkmanrc` |
+| Java | Compiler settings, `java.version`, or `requireJavaVersion` in `pom.xml`, or the toolchain or compatibility level in a Gradle build script | `gradle-daemon-jvm.properties`, and after that `.java-version` or `.sdkmanrc` |
 | Maven | `distributionUrl` in `maven-wrapper.properties` | `.sdkmanrc` |
+| Gradle | `distributionUrl` in `gradle-wrapper.properties` | `.sdkmanrc` |
 
 Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
+
+A Gradle build script is a program, and Repotainer never runs it. It reads a Java version only when the script states it plainly, such as `JavaLanguageVersion.of(17)`. If the script works the version out in code, you get a warning and `latest`. Add a `.java-version` file to choose the version yourself.
+
+Gradle 9 needs Java 17 or newer to run. If your project uses Gradle 9 but declares only an older Java level, add a `.java-version` file with `17` or newer.
 
 ## When you decide
 
