@@ -12,9 +12,7 @@ Maven's own toolchain files, `.tool-versions`, parent files outside the scan, pr
 
 ## Gradle projects
 
-Gradle is planned as a separate change. Until then, Repotainer requests nothing for Gradle, and a Gradle build file does not add Java. The Java version of a Gradle project is usually in its build script, which Repotainer does not read, and requesting the newest Java instead could break an older Gradle.
-
-A Gradle project with a `.java-version` file, or a `java` line in `.sdkmanrc`, gets that Java. Its own `gradlew` script can then download Gradle.
+Gradle support was added later the same day. The [Gradle tool rule](gradle-tool-rule.md) owns it, including the Java versions read from Gradle files. Before that, a Gradle project got Java only from `.java-version` or `.sdkmanrc`.
 
 ## Evidence and precedence
 
@@ -27,12 +25,14 @@ A regular file named `pom.xml` or `maven-wrapper.properties`, or a `maven` line 
 | 1 | `java.version` and `maven.compiler.*` properties in `pom.xml` | The Java level that the code is compiled for. Spring Boot's parent file reads `java.version`. |
 | 1 | The same options in the `maven-compiler-plugin` configuration | The same, set on the plugin. [Compiler plugin](https://maven.apache.org/plugins/maven-compiler-plugin/compile-mojo.html) |
 | 1 | `requireJavaVersion` in the `maven-enforcer-plugin` configuration | The Java versions that may run the build. [Enforcer rule](https://maven.apache.org/enforcer/enforcer-rules/requireJavaVersion.html) |
-| 2 | `.java-version` | The Java that jEnv, Mise, or a workflow selects. |
-| 2 | `java` in `.sdkmanrc` | The Java that SDKMAN selects. |
+| 3 | `.java-version` | The Java that jEnv, Mise, or a workflow selects. |
+| 3 | `java` in `.sdkmanrc` | The Java that SDKMAN selects. |
+
+Tier 2 is a [Gradle file](gradle-tool-rule.md#java).
 
 The compiler options are `release`, `source`, `target`, `testRelease`, `testSource`, and `testTarget`.
 
-Every tier 1 value is a minimum, because a JDK can compile for older levels but not for newer ones. Tier 1 values therefore never conflict with each other, and the highest one wins. A version file inside that limit is kept, so `.java-version` `21` with level `17` gives 21.
+Every tier 1 value in `pom.xml` is a minimum, because a JDK can compile for older levels but not for newer ones. They therefore never conflict with each other, and the highest one wins. A version file inside that limit is kept, so `.java-version` `21` with level `17` gives 21.
 
 `pom.xml` ranks first because an older JDK cannot build the project, whatever the version file says. This is the same order as `go.mod` and `.go-version` for [Go](go-tool-rule.md).
 

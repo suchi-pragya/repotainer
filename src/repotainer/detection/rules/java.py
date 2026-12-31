@@ -13,7 +13,18 @@ from repotainer.detection.model import (
     VersionOperations,
     VersionSource,
 )
+from repotainer.detection.rules.gradle_script import (
+    KOTLIN_TOOLCHAIN,
+    LITERAL,
+    RELEASE,
+    SOURCE_LEVEL,
+    TARGET_LEVEL,
+    TOOLCHAIN,
+    script_level,
+    script_version,
+)
 from repotainer.detection.rules.pom import POM, enforcer_rule, plugin_option, pom_property
+from repotainer.detection.rules.properties import property_value
 from repotainer.detection.rules.sdkmanrc import SDKMANRC, candidate
 from repotainer.scanning.inventory import InventoryEntry
 
@@ -60,6 +71,11 @@ def _version_file(entry: InventoryEntry, reader: EntryReader) -> Evidence | None
     return Evidence(entry.relative_path, value=version) if version else None
 
 
+def _daemon_file(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
+    version = property_value(entry, reader, "toolchainVersion")
+    return Evidence(entry.relative_path, ("toolchainVersion",), version) if version else None
+
+
 def _version(value: str) -> Version:
     """Convert a version to numbers, reading the old `1.8` form as 8."""
     version = tuple(map(int, value.split(".")))
@@ -84,6 +100,24 @@ def parse_enforcer(value: str) -> Constraint | ParseFailure:
 
 def _pin(version: Version, vendor: str = "") -> Constraint | ParseFailure:
     return ParseFailure.UNSUPPORTED if version < _OLDEST else Constraint(pin=version, vendor=vendor)
+
+
+def parse_script_level(value: str) -> Constraint | ParseFailure:
+    """Parse a Java level written in a Gradle script, such as `'17'` or `JavaVersion.VERSION_1_8`."""
+    if level := script_level(value):
+        return Constraint(minimum=(level,))
+    # Anything else is code, which only Gradle can evaluate.
+    return ParseFailure.INVALID if LITERAL.fullmatch(value) else ParseFailure.UNSUPPORTED
+
+
+def parse_toolchain(value: str) -> Constraint | ParseFailure:
+    """Parse the one Java line that a Gradle toolchain accepts."""
+    level = parse_script_level(value)
+    return level if isinstance(level, ParseFailure) else _pin(level.minimum)
+
+
+def parse_daemon(value: str) -> Constraint | ParseFailure:
+    return _pin(_version(value)) if _LEVEL.fullmatch(value) else ParseFailure.INVALID
 
 
 def parse_version_file(value: str) -> Constraint | ParseFailure:
@@ -140,14 +174,27 @@ _POM_SOURCES = (
     VersionSource("enforcer", POM, partial(enforcer_rule, rule="requireJavaVersion"), parse_enforcer),
 )
 
+_SCRIPT_SOURCES = tuple(
+    VersionSource(f"{language}-{field}", Selector(extension=extension), partial(script_version, field=field), parse)
+    for language, extension in (("groovy", ".gradle"), ("kotlin", ".kts"))
+    for field, parse in (
+        (TOOLCHAIN, parse_toolchain),
+        (KOTLIN_TOOLCHAIN, parse_toolchain),
+        (SOURCE_LEVEL, parse_script_level),
+        (TARGET_LEVEL, parse_script_level),
+        (RELEASE, parse_script_level),
+    )
+)
+
 JAVA_TOOL = ToolDefinition(
     "java",
     "Java",
-    presence_from=("maven",),
+    presence_from=("maven", "gradle"),
     installation=InstallationPolicy(
         validate_request,
         (
-            _POM_SOURCES,
+            _POM_SOURCES + _SCRIPT_SOURCES,
+            (VersionSource("daemon", Selector(filename="gradle-daemon-jvm.properties"), _daemon_file, parse_daemon),),
             (
                 VersionSource("version-file", Selector(filename=".java-version"), _version_file, parse_version_file),
                 VersionSource("sdkmanrc", SDKMANRC, partial(candidate, name="java"), parse_sdkman),

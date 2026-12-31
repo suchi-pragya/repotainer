@@ -63,13 +63,15 @@ The registry compiles version selectors and extractors into ordinary detection r
 
 | Rule module and display label | Presence evidence | Version sources and formats | Installation policy |
 | --- | --- | --- | --- |
-| [Python](../../src/repotainer/detection/rules/python.py) | Extracted Python version declarations and shared observations from uv and Poetry | Tier 1 uses the supported PEP 440 specifier syntax for `pyproject.toml` → `project.requires-python`, and [Poetry's syntax](#read-poetrys-python-constraint) for `tool.poetry.dependencies.python`. Tier 2 uses exact releases, including supported prereleases, and numeric minor series from `.python-version`. | Resolve Python requests and fall back to `latest`. |
+| [Python](../../src/repotainer/detection/rules/python.py) | `requirements.txt`, `setup.py`, extracted Python version declarations, and shared observations from uv and Poetry | Tier 1 uses the supported PEP 440 specifier syntax for `pyproject.toml` → `project.requires-python`, and [Poetry's syntax](#read-poetrys-python-constraint) for `tool.poetry.dependencies.python`. It also uses the PEP 440 subset for `python_requires` in [`setup.py`](plain-python-projects.md). Tier 2 uses exact releases, including supported prereleases, and numeric minor series from `.python-version`. | Resolve Python requests and fall back to `latest`. |
 | [uv](../../src/repotainer/detection/rules/uv.py) | `uv.lock` | No version sources | Request `latest`. |
 | [Poetry](../../src/repotainer/detection/rules/poetry.py) | The `tool.poetry` table in `pyproject.toml`, or `poetry.lock` | No version sources | Request `latest`. |
 
 Poetry was detection-only when this design was first implemented. The lockfile indicator and the `latest` request were approved on 2026-12-30. The lockfile covers Poetry 2 projects whose manifest has only the standard `project` table. Repotainer never opens it.
 
-The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md), the [Yarn tool rule](yarn-tool-rule.md), the [Bun tool rule](bun-tool-rule.md), the [Go tool rule](go-tool-rule.md), the [Rust tool rule](rust-tool-rule.md), and the [Java and Maven tool rules](java-maven-tool-rule.md) follow the same pattern.
+`requirements.txt` and `setup.py` were added on 2026-12-31. [Plain Python projects](plain-python-projects.md) owns that decision.
+
+The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md), the [Yarn tool rule](yarn-tool-rule.md), the [Bun tool rule](bun-tool-rule.md), the [Go tool rule](go-tool-rule.md), the [Rust tool rule](rust-tool-rule.md), the [Java and Maven tool rules](java-maven-tool-rule.md), the [Gradle tool rule](gradle-tool-rule.md), and the [.NET tool rule](dotnet-tool-rule.md) follow the same pattern.
 
 ### Pass source identity from detection to resolution
 

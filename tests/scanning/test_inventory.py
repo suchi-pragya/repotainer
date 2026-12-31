@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from time import perf_counter
 from unittest.mock import MagicMock, Mock, call, patch
 
 from repotainer.scanning.inventory import Inventory, InventoryEntry, scan_inventory
@@ -111,6 +112,24 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(set(ignored).isdisjoint(names))
         self.assertTrue(set(retained) <= names)
 
+    def test_literal_names_and_repeated_stars(self) -> None:
+        self.rules("name.txt\nliteral\\*.txt\n/deep/exact\n**a**b\n")
+        self.files(
+            "x/name.txt", "nameXtxt", "literal*.txt", "literal1.txt", "deep/exact", "x/deep/exact", "za-b", "za-c"
+        )
+        self.assertEqual(
+            self.names(), {".gitignore", "x", "nameXtxt", "literal1.txt", "deep", "x/deep", "x/deep/exact", "za-c"}
+        )
+
+    def test_many_rules_and_stars_are_matched_quickly(self) -> None:
+        rules = [f"/build{index}/**/out\n[Bb]in{index}/\n*.tmp{index}\n" for index in range(600)]
+        self.rules("".join(rules) + "*" * 5_000 + "x\n")
+        self.files(*(f"src/part{index}/{'a' * 200}{index}" for index in range(450)))
+        start = perf_counter()
+        self.assertEqual(len(self.inventory().entries), 902)
+        # Interpreting each pattern again for every entry takes far longer.
+        self.assertLess(perf_counter() - start, 10)
+
     def test_builtin_exclusions_and_nested_repositories(self) -> None:
         self.rules("!.git/\n!.venv/\n!node_modules/\n")
         self.files(
@@ -141,6 +160,9 @@ class InventoryTests(unittest.TestCase):
             self.skipTest(str(error))
         with patch.object(Path, "open", side_effect=AssertionError("file opened")):
             self.assertEqual(self.names(), {"package.json", "source", "source/keep.txt"})
+            inventory = self.inventory()
+        assert inventory is not None
+        self.assertEqual(inventory.root_links, (".gitignore", "broken"))
 
     def test_ignore_errors_and_invalid_patterns(self) -> None:
         self.rules("# comment\nthing[[:digit:]].txt\n")

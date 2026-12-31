@@ -4,6 +4,7 @@ from repotainer.detection.model import (
     EntryReader,
     Evidence,
     InstallationPolicy,
+    Rule,
     Selector,
     ToolDefinition,
     VersionSource,
@@ -13,9 +14,17 @@ from repotainer.detection.rules.python_versions import (
     parse_manifest,
     parse_pin,
     parse_poetry,
+    parse_setup,
     validate_request,
 )
+from repotainer.detection.rules.setup_script import python_requires
 from repotainer.scanning.inventory import InventoryEntry
+
+SETUP_SCRIPT = Selector(filename="setup.py")
+
+
+def _python_file(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
+    return (("python", Evidence(entry.relative_path)),)
 
 
 def _version_file(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
@@ -53,6 +62,7 @@ def _poetry(entry: InventoryEntry, reader: EntryReader) -> Evidence | None:
 PYTHON_TOOL = ToolDefinition(
     "python",
     "Python",
+    presence=(Rule("python-project", (Selector(filename="requirements.txt"), SETUP_SCRIPT), _python_file),),
     presence_from=("uv", "poetry"),
     installation=InstallationPolicy(
         validate_request,
@@ -60,6 +70,7 @@ PYTHON_TOOL = ToolDefinition(
             (
                 VersionSource("requires-python", Selector(filename="pyproject.toml"), _manifest, parse_manifest),
                 VersionSource("poetry-python", Selector(filename="pyproject.toml"), _poetry, parse_poetry),
+                VersionSource("setup-script", SETUP_SCRIPT, python_requires, parse_setup),
             ),
             (VersionSource("version-file", Selector(filename=".python-version"), _version_file, parse_pin),),
         ),

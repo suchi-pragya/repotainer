@@ -10,13 +10,13 @@ Repotainer starts in the directory you choose and looks through everything below
 
 - **Anything matched by `.gitignore`.** Files in subdirectories count too, and follow the usual rules for which one wins.
 - **`.git`, `.venv`, and `node_modules`.** These are skipped even if `.gitignore` does not mention them.
-- **Symbolic links.** They are not followed, so a scan never leaves the directory you chose.
+- **Symbolic links.** They are not followed, so a scan never leaves the directory you chose. A link in the top directory with a name such as `CLAUDE.md` still counts as a sign of an [AI agent](/docs/guides/ai-agents).
 
 Only the `.gitignore` files inside that directory are read. Your global Git ignore file and any `.gitignore` in a parent directory have no effect.
 
 ## What is read
 
-A lockfile such as `uv.lock` is recognized by its name, and its contents are not needed. Files that can declare a version, such as `pyproject.toml` or `package.json`, are opened and read as data. Nothing in them is run.
+A file such as `uv.lock` or `requirements.txt` is recognized by its name, and its contents are not needed. Files that can declare a version, such as `pyproject.toml`, `setup.py`, or `package.json`, are opened and read as data. Nothing in them is run.
 
 The [supported tools](/docs/reference/supported-tools) page lists every file Repotainer recognizes.
 

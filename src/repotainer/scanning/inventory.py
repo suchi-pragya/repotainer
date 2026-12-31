@@ -24,6 +24,8 @@ class Inventory:
     scan_root: Path
     entries: tuple[InventoryEntry, ...]
     pruned_directories: int
+    # Names of symbolic links at the scan root. They are never followed.
+    root_links: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)
@@ -44,6 +46,7 @@ def scan_inventory(scan_root: Path, confirm_large_scan: Callable[[Path, int], bo
     """Inventory a validated directory. Return None if the caller declines the large scan."""
     entries: list[InventoryEntry] = []
     stack: list[_Directory] = []
+    root_links: list[str] = []
     pruned_directories = 0
     active_path = scan_root
 
@@ -61,6 +64,8 @@ def scan_inventory(scan_root: Path, confirm_large_scan: Callable[[Path, int], bo
             parts = (*directory.parts, child.name)
             kind = _entry_kind(child)
             if kind is None:
+                if len(stack) == 1 and child.is_symlink() and not _is_ignored(stack, parts, False):
+                    root_links.append(child.name)
                 continue
 
             if (
@@ -84,7 +89,7 @@ def scan_inventory(scan_root: Path, confirm_large_scan: Callable[[Path, int], bo
             directory.children.close()
 
     entries.sort(key=lambda entry: entry.relative_path)
-    return Inventory(scan_root, tuple(entries), pruned_directories)
+    return Inventory(scan_root, tuple(entries), pruned_directories, tuple(sorted(root_links)))
 
 
 def _open_directory(path: Path, parts: tuple[str, ...]) -> _Directory:

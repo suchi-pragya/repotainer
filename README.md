@@ -52,12 +52,13 @@ To use another directory, pass its path, such as `uvx repotainer ./my-project`.
 
 - **It asks before replacing files.** If you already have a `mise.toml` or one of the `.devcontainer/` files it writes, the default answer keeps yours.
 - **It asks when your files disagree.** If two equally important files need different versions, you choose.
+- **It can add AI agents.** If your project has files such as `AGENTS.md` or `.claude/`, you can choose which command-line agents to install.
 - **It only reads your project.** Scanning happens on your computer, and nothing in the project is run.
 - **It sets up tools, not your application.** Installing dependencies and starting services stay with you.
 
 ## Supported tools
 
-Repotainer detects Python, uv, Poetry, Node.js, pnpm, Yarn, Bun, Go, Rust, Java, and Maven. The [supported tools](https://repotainer.suchipragya.dev/docs/reference/supported-tools) page lists the files it looks for.
+Repotainer detects Python, uv, Poetry, Node.js, pnpm, Yarn, Bun, Go, Rust, Java, Maven, Gradle, and .NET. The [supported tools](https://repotainer.suchipragya.dev/docs/reference/supported-tools) page lists the files it looks for.
 
 ## Contributing
 

@@ -35,7 +35,7 @@ Keep [the Typer entry point](../../src/repotainer/cli.py) and its arguments. The
 Inspect root and report context → Scan (confirm large inventory if required)
     → Detect and report counts and evidence → Resolve and report recommendations
     → Inspect destinations and report existing configuration
-    → Choose unresolved versions → Plan scaffold → Approve Dev Container → Approve Mise
+    → Choose unresolved versions → Choose AI agents → Plan scaffold → Approve Dev Container → Approve Mise
     → Write and report results, or emit the dry-run report
 ```
 
@@ -47,6 +47,7 @@ Inspect root and report context → Scan (confirm large inventory if required)
 | Evidence | On a terminal, show an evidence tree for each tool. Use branch guides for observations and distinct styles for file paths, field names, and literal values. On redirected stdout, keep the flat text report. Preserve detector tool, observation, and diagnostic order. Keep shared evidence in each applicable group and label presence-only observations. Print declaration diagnostics with the source path, reader and reason, including when there are no tool observations. Show an empty state when there is neither evidence nor a diagnostic. |
 | Large inventory | Show the root, entry threshold, and the effect of continuing or stopping. Keep the existing input policy and default No. |
 | Version conflict | Show the available requests with their source paths, declaration fields, and values. Keep the explicit `latest` option when prompting. Automatic requests remain messages and require no input. [Current unattended behavior](tool-version-rules.md#use-the-same-registry-through-scaffold-generation) |
+| AI agents | Shown only when the repository has a sign of agent use. List every supported agent, with those named by their own files marked. Space changes a mark and Enter confirms. The typed fallback accepts numbers or `none`, and a blank answer keeps the marks. [Agent question](agent-selection.md#the-question) |
 | Dev Container approval | Preview lists the exact affected paths and distinguishes replaced files from files created if approved. The typed fallback also lists the paths inline. Explain that declining keeps existing files and leaves missing files absent. |
 | Mise approval | Make clear that approval replaces the entire file. The typed fallback also shows the current tool table when it can be read, ignoring a leading byte order mark. |
 | Completion | Use the writer's result for actual created and replaced paths. Use the existing plan, replacement groups, and selection helper to identify withheld paths, including absent siblings. Label each withheld path Skipped or Approval unavailable from the recorded decision and prompt eligibility. Preserve recovery diagnostics. In dry run, keep the existing four-file plan order, action labels, framing, raw payload bytes, and completion line. |

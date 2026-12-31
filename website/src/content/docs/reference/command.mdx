@@ -39,5 +39,6 @@ In a script or CI job, Repotainer cannot ask questions. It behaves this way inst
 
 - Missing files are created, unless they belong to a group that already has files.
 - Existing files are never replaced.
+- [AI agents](/docs/guides/ai-agents) are added if the project has files of their own. Shared files such as `AGENTS.md` add none.
 - A version conflict that needs your choice stops the run with code `2`.
 - A scan of more than 1,000 files and directories also stops with code `2`.

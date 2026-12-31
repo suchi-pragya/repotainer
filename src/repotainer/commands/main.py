@@ -1,11 +1,13 @@
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from repotainer.agents import AGENTS, Agent, find_agent_signs
 from repotainer.detection import BUILTIN_REGISTRY, ToolRegistry, detect
-from repotainer.detection.model import LATEST
+from repotainer.detection.model import LATEST, ToolEvidence
 from repotainer.scaffold import (
     ScaffoldConflictError,
     ScaffoldDestinations,
@@ -86,6 +88,8 @@ def _run(path: Path, *, dry_run: bool, registry: ToolRegistry) -> None:
         raise typer.Exit(code=1)
 
     result = detect(inventory, registry.rules)
+    agent_signs = find_agent_signs(inventory)
+    result = replace(result, tools=tuple(sorted((*result.tools, *agent_signs), key=lambda tool: tool.tool)))
     files = sum(entry.kind == "file" for entry in inventory.entries)
 
     def report_evidence() -> None:
@@ -120,7 +124,8 @@ def _run(path: Path, *, dry_run: bool, registry: ToolRegistry) -> None:
             _report_existing(terminal, destinations, registry)
         try:
             requests = _choose_requests(terminal, resolutions, registry=registry)
-            plan = plan_scaffold(destinations, requests, registry=registry)
+            agents = _choose_agents(terminal, agent_signs, requests, interactive=interactive)
+            plan = plan_scaffold(destinations, requests, agents=agents, registry=registry)
             replace_devcontainer, replace_mise = _approve_replacements(
                 terminal, plan, interactive=interactive, registry=registry
             )
@@ -273,6 +278,34 @@ def _prompt_for_request(terminal: Terminal, resolution: VersionResolution, regis
             )
             return request
         terminal.line(f"Choose a number from 1 to {len(options)}.", err=True)
+
+
+def _choose_agents(
+    terminal: Terminal, signs: tuple[ToolEvidence, ...], requests: ToolRequests, *, interactive: bool
+) -> tuple[Agent, ...]:
+    """Offer every agent once a sign is found. Without a terminal, keep the ones their own files point to."""
+    if not signs:
+        return ()
+    found = {tool.tool for tool in signs}
+    marked = {index for index, agent in enumerate(AGENTS) if agent.id in found}
+    if interactive:
+        has_node = any(tool == "node" for tool, _ in requests)
+        marked = terminal.choose_many(
+            "Which AI agents should the Dev Container include?",
+            tuple(agent.label + (" (adds Node.js)" if agent.needs_node and not has_node else "") for agent in AGENTS),
+            marked,
+            summary="Found " + ", ".join(sorted("/".join(item.path) for tool in signs for item in tool.evidence)),
+        )
+    agents = tuple(agent for index, agent in enumerate(AGENTS) if index in marked)
+    names = ", ".join(agent.label for agent in agents)
+    if interactive:
+        message = f"Selected AI agents: {names}" if agents else "No AI agents selected"
+    elif agents:
+        message = f"AI agents added from repository signs: {names}"
+    else:
+        message = "AI agent use found, but no specific agent. None added."
+    terminal.line(message, err=True, style=APPROVED if agents else SKIPPED)
+    return agents
 
 
 def _approve_replacements(

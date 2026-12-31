@@ -1,10 +1,14 @@
 import re
 import stat
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 type _Token = tuple[str, bool]
+# A literal name, a pattern for one name, or None for any number of components.
 type _Component = str | re.Pattern[str] | None
+
+_ANY_NAME = re.compile(".*", re.DOTALL)
+_WILDCARDS: tuple[_Token, ...] = (("*", False), ("?", False), ("[", False))
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +21,9 @@ class IgnoreRule:
     def matches(self, path: tuple[str, ...], is_directory: bool) -> bool:
         if self.directory_only and not is_directory:
             return False
+        # A bare name matches at any depth, so only the last component counts. Most rules have this form.
+        if len(self.components) == 2 and self.components[0] is None and self.components[1] is not None:
+            return _matches_component(self.components[1], path[-1])
 
         positions: set[int] | range = {0}
         for component in self.components:
@@ -99,7 +106,7 @@ def _parse_rule(source: Path, number: int, line: str) -> IgnoreRule | None:
             components.append(None)
             if index == len(segments) - 1:
                 # A terminal /** needs at least one descendant component.
-                components.append("*")
+                components.append(_ANY_NAME)
         else:
             try:
                 component = _compile_component(segment)
@@ -116,13 +123,10 @@ class _UnsupportedPatternError(ValueError):
 
 
 def _compile_component(tokens: list[_Token]) -> str | re.Pattern[str]:
-    if ("[", False) not in tokens:
-        return "".join(
-            f"[{character}]" if escaped and character in "*?[" else character for character, escaped in tokens
-        )
+    # Compile once, because every entry is checked against every rule that applies to it.
+    if not any(token in tokens for token in _WILDCARDS):
+        return "".join(character for character, _ in tokens)
 
-    # Use a component regex for classes so escaped closing brackets and range separators
-    # keep their literal meaning. Match whole components to keep classes inside a path segment.
     fragments = []
     index = 0
     while index < len(tokens):
@@ -131,8 +135,12 @@ def _compile_component(tokens: list[_Token]) -> str | re.Pattern[str]:
         if not escaped and character == "[":
             character_class, index = _character_class(tokens, index)
             fragments.append(character_class)
-        elif not escaped and character in "*?":
-            fragments.append(".*" if character == "*" else ".")
+        elif not escaped and character == "*":
+            # Repeated stars mean the same as one, and would slow the match down.
+            if fragments[-1:] != [".*"]:
+                fragments.append(".*")
+        elif not escaped and character == "?":
+            fragments.append(".")
         else:
             fragments.append(re.escape(character))
     return re.compile("".join(fragments), re.DOTALL)
@@ -160,5 +168,5 @@ def _character_class(tokens: list[_Token], index: int) -> tuple[str, int]:
 
 def _matches_component(pattern: str | re.Pattern[str], name: str) -> bool:
     if isinstance(pattern, str):
-        return PurePosixPath(name).full_match(pattern, case_sensitive=True)
+        return name == pattern
     return pattern.fullmatch(name) is not None

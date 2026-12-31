@@ -296,3 +296,94 @@ class PythonProjectTests(CliTestCase):
         preview = proposals[Path("mise.toml")][1].decode()
         self.assertEqual(tomllib.loads(preview), {"tools": {"python": "3.15.0rc1"}})
         self._assert_generation_matches_preview(self.root, proposals)
+
+
+class PlainPythonProjectTests(CliTestCase):
+    def test_requirements_and_setup_files_establish_python_without_a_version(self) -> None:
+        for name in ("requirements.txt", "setup.py"):
+            for folder in ("root", "nested/service"):
+                with self.subTest(name=name, folder=folder):
+                    project = f"{name}-{folder}"
+                    self.write(f"{project}/{name}")
+                    _, tools = self.generate(self.root / project.partition("/")[0])
+                    self.assertEqual(tools, {"python": "latest"})
+
+    def test_requirements_file_is_never_opened(self) -> None:
+        self.write("requirements.txt", b"\xff")
+        inventory = self.inventory()
+        with patch.object(Path, "open", side_effect=AssertionError("opened requirements.txt")):
+            result = detect(inventory, BUILTIN_RULES)
+        observations = (Evidence(("requirements.txt",)),)
+        self.assertEqual(result, DetectionResult((ToolEvidence("python", observations),), ()))
+
+    def test_other_names_do_not_establish_python(self) -> None:
+        for name in ("requirements.md", "requirements-dev.txt", "setup.cfg", "setup.sh", "main.py"):
+            self.write(name)
+        self.assertEqual(self.evidence("python"), ())
+
+    def test_reads_plain_python_requires(self) -> None:
+        cases = {
+            "call": ("from setuptools import setup\nsetup(name='a', python_requires='>=3.10')\n", ">=3.10"),
+            "module": ("import setuptools\nsetuptools.setup(python_requires='>=3.10')\n", ">=3.10"),
+            "main guard": ("if __name__ == '__main__':\n    setup(python_requires='>=3.10')\n", ">=3.10"),
+            "joined strings": ("setup(python_requires='>=3.10,'\n      '<3.13')\n", ">=3.10,<3.13"),
+            "variable": ("NEEDS = '>=3.10'\nsetup(python_requires=NEEDS)\n", ">=3.10"),
+            "same twice": ("setup(python_requires='>=3.10')\nsetup(python_requires='>=3.10')\n", ">=3.10"),
+            "byte order mark": ("\ufeffsetup(python_requires='>=3.10')\n", ">=3.10"),
+            "old escape": ("P = '\\d'\nsetup(python_requires='>=3.10')\n", ">=3.10"),
+            "different calls": (
+                "if x:\n    setup(python_requires='>=3.10')\nelse:\n    setup(python_requires='>=3.8')\n",
+                None,
+            ),
+            "comment": ("setup()  # python_requires='>=3.10'\n", None),
+            "another call": ("configure(python_requires='>=3.10')\n", None),
+            "blank": ("setup(python_requires=' ')\n", None),
+            "none": ("setup(python_requires=None)\n", None),
+            "python 2": ("print 'hi'\nsetup(python_requires='>=2.7')\n", None),
+            "deep nesting": ("setup(python_requires=" + "(" * 5000 + ")" * 5000 + ")\n", None),
+        }
+        for name, (script, expected) in cases.items():
+            with self.subTest(name=name):
+                self.write("setup.py", script)
+                values = [item.value for item in self.evidence("python") if item.value is not None]
+                self.assertEqual(values, [] if expected is None else [expected])
+
+    def test_setup_script_is_never_run(self) -> None:
+        marker = self.root / "ran"
+        self.write("setup.py", f"open({str(marker)!r}, 'w').close()\nsetup(python_requires='>=3.10')\n")
+        _, tools = self.generate()
+        self.assertEqual(tools, {"python": "3.10"})
+        self.assertFalse(marker.exists())
+
+    def test_code_warns_and_requests_latest(self) -> None:
+        for value in ("'>=' + MINIMUM", "f'>={MINIMUM}'", "read('version')", "MINIMUM", "VERSIONS[0]"):
+            with self.subTest(value=value):
+                self.write("setup.py", f"MINIMUM = '3.9'\nMINIMUM = '3.10'\nsetup(python_requires={value})\n")
+                result = self._invoke_dry_run(self.root)
+                self.assertIn("Warning: python: unsupported version declaration", result.stderr)
+                self.assertIn('python = "latest"', result.stdout)
+
+    def test_precedence(self) -> None:
+        manifest = "[project]\nrequires-python = '{}'\n"
+        cases = {
+            "both-accept": (manifest.format(">=3.10"), ">=3.11", None, "3.11"),
+            "pin-in-range": (None, ">=3.10", "3.12.4", "3.12.4"),
+            "setup-before-pin": (None, ">=3.12", "3.11", "3.12"),
+        }
+        for name, (pyproject, script, pinned, expected) in cases.items():
+            with self.subTest(name=name):
+                self.write(f"{name}/setup.py", f"setup(python_requires={script!r})\n")
+                if pyproject:
+                    self.write(f"{name}/pyproject.toml", pyproject)
+                if pinned:
+                    self.write(f"{name}/.python-version", pinned)
+                _, tools = self.generate(self.root / name)
+                self.assertEqual(tools, {"python": expected})
+
+    def test_disagreement_with_the_manifest_needs_a_decision(self) -> None:
+        self.write("pyproject.toml", "[project]\nrequires-python = '>=3.13'\n")
+        self.write("setup.py", "setup(python_requires='<3.12')\n")
+        result = self.runner.invoke(app, ["--dry-run", str(self.root)])
+        self.assertEqual(result.exit_code, 2, result.output)
+        for candidate in ("3.13", "3.11"):
+            self.assertIn(f"Candidate: {candidate}\n", result.stderr)

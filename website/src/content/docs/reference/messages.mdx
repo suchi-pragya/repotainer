@@ -10,7 +10,7 @@ A warning means Repotainer made a choice you may want to check. An error means i
 
 **`No tool evidence found.`** No file it recognizes was in the directory. Check that you ran it in the right place, that the file is on the [supported tools](/docs/reference/supported-tools) page, and that `.gitignore` does not exclude it.
 
-A `pyproject.toml` without a Python version, uv, or Poetry also gives this result. Add `requires-python` to it.
+A `pyproject.toml` without a Python version, uv, or Poetry also gives this result if there is no `requirements.txt` or `setup.py`. Add `requires-python` to it.
 
 ## Version warnings
 
