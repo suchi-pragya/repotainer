@@ -6,6 +6,7 @@ from datetime import date, datetime, time
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Protocol
+from xml.etree.ElementTree import Element
 
 from repotainer.scanning.inventory import InventoryEntry
 
@@ -63,6 +64,7 @@ class EntryReader(Protocol):
     def read_start(self, entry: InventoryEntry) -> str | None: ...
     def read_toml(self, entry: InventoryEntry) -> Mapping[str, TomlValue] | None: ...
     def read_json(self, entry: InventoryEntry) -> Mapping[str, JsonValue] | None: ...
+    def read_xml(self, entry: InventoryEntry) -> Element | None: ...
 
 
 type Evaluator = Callable[[InventoryEntry, EntryReader], Iterable[tuple[str, Evidence]]]

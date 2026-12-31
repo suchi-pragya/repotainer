@@ -19,6 +19,7 @@ When only a range is declared, the choice depends on the tool:
 | Node.js `>=22` | `lts` | With no upper limit, the current long-term release is a stable choice |
 | Go `go 1.24` | `1.24` | It starts from the lowest version you accept |
 | Rust `rust-version = "1.85"` | `1.85` | It starts from the lowest version you accept |
+| Java `maven.compiler.release` 17 | `17` | It starts from the lowest version that can build your code |
 
 ## When one file counts for more
 
@@ -41,6 +42,8 @@ These are the places a version can come from:
 | Bun | `devEngines.runtime` | `devEngines.packageManager`, `packageManager`, `.bun-version`, and `engines.bun`, in that order |
 | Go | `go` or `toolchain` line in `go.mod` or `go.work` | `.go-version` |
 | Rust | `channel` in `rust-toolchain.toml` | `rust-version` in `Cargo.toml` |
+| Java | Compiler settings, `java.version`, or `requireJavaVersion` in `pom.xml` | `.java-version` or `.sdkmanrc` |
+| Maven | `distributionUrl` in `maven-wrapper.properties` | `.sdkmanrc` |
 
 Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
 

@@ -8,6 +8,7 @@ from datetime import date, time
 from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
+from xml.etree import ElementTree
 
 from repotainer.detection.model import Diagnostic, JsonValue, TomlValue, is_path_component
 from repotainer.scanning.inventory import InventoryEntry
@@ -45,6 +46,11 @@ class MatchedEntryReader:
     def read_json(self, entry: InventoryEntry) -> Mapping[str, JsonValue] | None:
         self._check_entry(entry)
         return self._json
+
+    def read_xml(self, entry: InventoryEntry) -> ElementTree.Element | None:
+        """Return the root element, which every rule for this entry shares and must not change."""
+        self._check_entry(entry)
+        return self._xml
 
     def _check_entry(self, entry: InventoryEntry) -> None:
         if entry != self._entry or entry.kind != "file":
@@ -101,16 +107,37 @@ class MatchedEntryReader:
             self._diagnose("json", _Failure("invalid-json"))
             return None
 
+    @cached_property
+    def _xml(self) -> ElementTree.Element | None:
+        # The parser gets bytes because an XML file names its own encoding.
+        content = self._content
+        if isinstance(content, _Failure):
+            self._diagnose("xml", content)
+            return None
+        try:
+            # Entity declarations can expand a small file into a huge one, and build files do not need them.
+            if b"<!ENTITY" not in content:
+                return ElementTree.fromstring(content)
+        except ElementTree.ParseError, LookupError, ValueError, RecursionError:
+            pass
+        self._diagnose("xml", _Failure("invalid-xml"))
+        return None
+
     def _diagnose(self, reader: str, failure: _Failure) -> None:
         self.diagnostics.append(Diagnostic(self._entry.relative_path, reader, failure.reason))
 
     @cached_property
-    def _decoded(self) -> str | _Failure:
+    def _content(self) -> bytes | _Failure:
         content = self._read_bytes(FILE_SIZE_LIMIT + 1)
+        if not isinstance(content, _Failure) and len(content) > FILE_SIZE_LIMIT:
+            return _Failure("too-large")
+        return content
+
+    @cached_property
+    def _decoded(self) -> str | _Failure:
+        content = self._content
         if isinstance(content, _Failure):
             return content
-        if len(content) > FILE_SIZE_LIMIT:
-            return _Failure("too-large")
         try:
             return content.decode("utf-8")
         except UnicodeDecodeError:

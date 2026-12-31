@@ -197,3 +197,33 @@ class ReaderTests(ProjectTestCase):
             result.diagnostics,
             tuple(Diagnostic(path, "json", reasons.get(path[0], "invalid-json")) for path in paths),
         )
+
+    def test_xml_reads_declared_encodings_and_reports_failures_once(self) -> None:
+        contents = {
+            "latin": '<?xml version="1.0" encoding="ISO-8859-1"?><project>é</project>'.encode("latin-1"),
+            "marked": b"\xef\xbb\xbf<project/>",
+            "encoding": b"<project>\xff</project>",
+            "entity": b'<!DOCTYPE project [<!ENTITY a "b">]><project>&a;</project>',
+            "large": b" " * (FILE_SIZE_LIMIT + 1),
+            "malformed": b"<project>",
+            "unknown": b'<?xml version="1.0" encoding="no-such-encoding"?><project/>',
+        }
+        for name, content in contents.items():
+            self.write(f"{name}.xml", content)
+
+        def root(entry: InventoryEntry, reader: EntryReader) -> tuple[tuple[str, Evidence], ...]:
+            element = reader.read_xml(entry)
+            self.assertIs(reader.read_xml(entry), element)
+            return () if element is None else (("xml", Evidence(entry.relative_path, value=element.text)),)
+
+        result = detect(self.inventory(), (Rule("xml", (Selector(extension=".xml"),), root),))
+        self.assertEqual(
+            result.tools, (ToolEvidence("xml", (Evidence(("latin.xml",), value="é"), Evidence(("marked.xml",)))),)
+        )
+        self.assertEqual(
+            result.diagnostics,
+            tuple(
+                Diagnostic((f"{name}.xml",), "xml", "too-large" if name == "large" else "invalid-xml")
+                for name in ("encoding", "entity", "large", "malformed", "unknown")
+            ),
+        )

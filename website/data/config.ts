@@ -27,4 +27,6 @@ export const SUPPORTED_TOOLS = [
   },
   { name: "Go", evidence: ["`go.mod`", "`go.work`", "`.go-version`"] },
   { name: "Rust", evidence: ["`Cargo.toml`", "`rust-toolchain.toml`"] },
+  { name: "Java", evidence: ["`pom.xml`", "`.java-version`", "`.sdkmanrc`"] },
+  { name: "Maven", evidence: ["`pom.xml`", "`maven-wrapper.properties`", "`.sdkmanrc`"] },
 ]
