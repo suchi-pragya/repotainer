@@ -4,6 +4,7 @@ Read only the designs relevant to the task. Approval, implementation, and verifi
 
 | Design | Updated | Components | Review status | Implementation state |
 | --- | --- | --- | --- | --- |
+| [.NET tool rule](dotnet-tool-rule.md) | 2026-12-31 | .NET detection, `global.json`, target frameworks, JSON with comments, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](dotnet-tool-rule.md#implementation-verification) |
 | [AI agent selection](agent-selection.md) | 2026-12-31 | AI agent signs, agent question in the wizard, unattended runs, Mise requests | Agreed in conversation. No EGM review | Implemented and [verified locally](agent-selection.md#implementation-verification) |
 | [Plain Python projects](plain-python-projects.md) | 2026-12-31 | Python detection from `requirements.txt` and `setup.py`, `python_requires`, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](plain-python-projects.md#implementation-verification) |
 | [Gradle tool rule](gradle-tool-rule.md) | 2026-12-31 | Gradle detection, Gradle Wrapper, Java versions in build scripts, Android levels, daemon file, Mise requests | Requested in conversation. No EGM review | Implemented and [verified locally](gradle-tool-rule.md#implementation-verification) |

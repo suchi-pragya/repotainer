@@ -71,7 +71,7 @@ Poetry was detection-only when this design was first implemented. The lockfile i
 
 `requirements.txt` and `setup.py` were added on 2026-12-31. [Plain Python projects](plain-python-projects.md) owns that decision.
 
-The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md), the [Yarn tool rule](yarn-tool-rule.md), the [Bun tool rule](bun-tool-rule.md), the [Go tool rule](go-tool-rule.md), the [Rust tool rule](rust-tool-rule.md), the [Java and Maven tool rules](java-maven-tool-rule.md), and the [Gradle tool rule](gradle-tool-rule.md) follow the same pattern.
+The [Node.js tool rule](nodejs-tool-rule.md) was added later on this contract. Its design owns the Node.js sources, tiers, and request selection. The [pnpm tool rule](pnpm-tool-rule.md), the [Yarn tool rule](yarn-tool-rule.md), the [Bun tool rule](bun-tool-rule.md), the [Go tool rule](go-tool-rule.md), the [Rust tool rule](rust-tool-rule.md), the [Java and Maven tool rules](java-maven-tool-rule.md), the [Gradle tool rule](gradle-tool-rule.md), and the [.NET tool rule](dotnet-tool-rule.md) follow the same pattern.
 
 ### Pass source identity from detection to resolution
 

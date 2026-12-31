@@ -128,6 +128,7 @@ EntryReader.read_text(entry: InventoryEntry) -> str | None
 EntryReader.read_start(entry: InventoryEntry) -> str | None
 EntryReader.read_toml(entry: InventoryEntry) -> Mapping[str, TomlValue] | None
 EntryReader.read_json(entry: InventoryEntry) -> Mapping[str, JsonValue] | None
+EntryReader.read_jsonc(entry: InventoryEntry) -> Mapping[str, JsonValue] | None
 EntryReader.read_xml(entry: InventoryEntry) -> Element | None
 DetectionResult(tools: tuple[ToolEvidence, ...], diagnostics: tuple[Diagnostic, ...])
 ToolEvidence(tool: str, evidence: tuple[Evidence, ...])
@@ -165,6 +166,8 @@ The pre-open checks follow the scanner's [stable-tree assumption](repository-inv
 Read at most 1 MiB plus one byte from a matched file. A read of more than 1 MiB produces a size diagnostic and skips decoding or parsing. An exactly 1 MiB payload is eligible. Decode text as UTF-8 and parse TOML with the standard library, ignoring one leading byte order mark. Use `too-large`, `invalid-utf8`, and `invalid-toml` for the corresponding failures and `read-error` for other filesystem failures. TOML that the Python parser cannot process within its integer conversion or nesting limits also produces `invalid-toml`. Share one bounded byte read for the current entry, and cache each requested reader's outcome, including failure, for that entry. Release the bytes and parsed contents when its last interested rule finishes. Retain only the observations and diagnostics needed for the result.
 
 The JSON reader was added with the [Node.js tool rule](nodejs-tool-rule.md#read-json-declarations). It uses the same bounded read, path checks, caching, and read-only values under the reader name `json`, with `invalid-json` and `expected-object` as its parse failures.
+
+`read_jsonc` was added with the [.NET tool rule](dotnet-tool-rule.md#read-the-files). It accepts `//` and `/* */` comments and is otherwise the same reader.
 
 `read_start` was added with the [Yarn tool rule](yarn-tool-rule.md#extraction). It reads up to the first 1 KiB of a file of any size, with the same path checks and the reader name `text`. It never reports `too-large`.
 

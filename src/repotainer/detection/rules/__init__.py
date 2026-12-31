@@ -12,6 +12,7 @@ from repotainer.detection.model import (
     VersionSource,
 )
 from repotainer.detection.rules.bun import BUN_TOOL
+from repotainer.detection.rules.dotnet import DOTNET_TOOL
 from repotainer.detection.rules.go import GO_TOOL
 from repotainer.detection.rules.gradle import GRADLE_TOOL
 from repotainer.detection.rules.java import JAVA_TOOL
@@ -85,5 +86,6 @@ BUILTIN_REGISTRY = ToolRegistry((
     JAVA_TOOL,
     MAVEN_TOOL,
     GRADLE_TOOL,
+    DOTNET_TOOL,
 ))
 BUILTIN_RULES = BUILTIN_REGISTRY.rules

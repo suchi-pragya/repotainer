@@ -1,5 +1,6 @@
 import codecs
 import json
+import re
 import stat
 import tomllib
 from collections.abc import Mapping
@@ -15,6 +16,7 @@ from repotainer.scanning.inventory import InventoryEntry
 
 FILE_SIZE_LIMIT = 1024 * 1024
 START_SIZE = 1024
+_STRING_OR_COMMENT = re.compile(r'("(?:[^"\\]|\\.)*+")|//[^\n]*|/\*(?s:.*?)\*/')
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +48,11 @@ class MatchedEntryReader:
     def read_json(self, entry: InventoryEntry) -> Mapping[str, JsonValue] | None:
         self._check_entry(entry)
         return self._json
+
+    def read_jsonc(self, entry: InventoryEntry) -> Mapping[str, JsonValue] | None:
+        """Return a JSON object from a file that can contain `//` and `/* */` comments."""
+        self._check_entry(entry)
+        return self._jsonc
 
     def read_xml(self, entry: InventoryEntry) -> ElementTree.Element | None:
         """Return the root element, which every rule for this entry shares and must not change."""
@@ -92,10 +99,20 @@ class MatchedEntryReader:
 
     @cached_property
     def _json(self) -> Mapping[str, JsonValue] | None:
+        return self._parse_json()
+
+    @cached_property
+    def _jsonc(self) -> Mapping[str, JsonValue] | None:
+        return self._parse_json(comments=True)
+
+    def _parse_json(self, *, comments: bool = False) -> Mapping[str, JsonValue] | None:
         content = self._decoded
         if isinstance(content, _Failure):
             self._diagnose("json", content)
             return None
+        if comments:
+            # Keep strings, which can contain comment markers.
+            content = _STRING_OR_COMMENT.sub(lambda match: match[1] or " ", content)
         try:
             # npm also ignores a leading byte order mark.
             parsed = json.loads(content.removeprefix("\ufeff"), parse_constant=_reject_constant)

@@ -11,8 +11,14 @@ TOOLS = tuple(BUILTIN_REGISTRY._tools.values())
 INSTALLABLE = tuple((tool, tool.installation) for tool in TOOLS if tool.installation is not None)
 SOURCES = tuple((tool, source) for tool, policy in INSTALLABLE for tier in policy.tiers for source in tier)
 
-# Gradle scripts can have any name, so their rules match the extension.
-GRADLE_SCRIPTS = {".gradle": "build.gradle", ".kts": "build.gradle.kts"}
+# Some files can have any name, so their rules match the extension.
+EXAMPLE_FILES = {
+    ".gradle": "build.gradle",
+    ".kts": "build.gradle.kts",
+    ".csproj": "App.csproj",
+    ".fsproj": "App.fsproj",
+    ".vbproj": "App.vbproj",
+}
 
 
 class ToolContractTests(CliTestCase):
@@ -53,7 +59,7 @@ class ToolContractTests(CliTestCase):
 
     def test_damaged_and_empty_files_declare_no_version(self) -> None:
         for tool, source in SOURCES:
-            filename = source.selector.filename or GRADLE_SCRIPTS.get(source.selector.extension)
+            filename = source.selector.filename or EXAMPLE_FILES.get(source.selector.extension)
             assert filename is not None, "give this source an example path here"
             for name, content in (("damaged", b"\xff"), ("empty", b"")):
                 with self.subTest(tool=tool.id, source=source.id, content=name):
@@ -66,7 +72,7 @@ class ToolContractTests(CliTestCase):
         contents = {"package.json": "{}", "pyproject.toml": "[tool.poetry]\n"}
         for rule in BUILTIN_RULES:
             for selector in rule.selectors:
-                filename = selector.filename or GRADLE_SCRIPTS.get(selector.extension)
+                filename = selector.filename or EXAMPLE_FILES.get(selector.extension)
                 assert filename is not None, "give this rule an example path here"
                 self.write(filename, contents.get(filename, ""))
         found = {tool.tool for tool in detect(self.inventory(), BUILTIN_RULES).tools}

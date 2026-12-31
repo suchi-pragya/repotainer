@@ -20,6 +20,7 @@ When only a range is declared, the choice depends on the tool:
 | Go `go 1.24` | `1.24` | It starts from the lowest version you accept |
 | Rust `rust-version = "1.85"` | `1.85` | It starts from the lowest version you accept |
 | Java `maven.compiler.release` 17 | `17` | It starts from the lowest version that can build your code |
+| .NET `net8.0` | `8.0` | It starts from the lowest version that can build your code |
 
 ## When one file counts for more
 
@@ -45,6 +46,7 @@ These are the places a version can come from:
 | Java | Compiler settings, `java.version`, or `requireJavaVersion` in `pom.xml`, or the toolchain or compatibility level in a Gradle build script | `gradle-daemon-jvm.properties`, and after that `.java-version` or `.sdkmanrc` |
 | Maven | `distributionUrl` in `maven-wrapper.properties` | `.sdkmanrc` |
 | Gradle | `distributionUrl` in `gradle-wrapper.properties` | `.sdkmanrc` |
+| .NET | `sdk.version` in `global.json` | `TargetFramework` or `TargetFrameworks` in a project file or `Directory.Build.props` |
 
 Sources joined by "or" have the same priority. uv and Poetry are always set to `latest`.
 
@@ -55,6 +57,8 @@ A Gradle build script is also a program, and Repotainer never runs it. It reads 
 In an Android project, the Java level in `compileOptions` counts too. The Android SDK is not installed.
 
 Gradle 9 and version 8 or newer of Android's Gradle plugin need Java 17 or newer to run. If your project uses one of them but declares only an older Java level, add a `.java-version` file with `17` or newer.
+
+For .NET, you get the exact SDK that `global.json` names. If its `rollForward` setting starts with `latest` and allows more than patches, such as `latestFeature`, you get the newest SDK of that line instead, such as `8.0`. When the version comes from a project file and there are several target frameworks, the newest one counts. Only that SDK is installed, so running tests for an older framework as well needs its runtime too.
 
 ## When you decide
 

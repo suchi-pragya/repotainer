@@ -43,4 +43,5 @@ export const SUPPORTED_TOOLS = [
     name: "Gradle",
     evidence: ["`build.gradle`", "`settings.gradle`", "`gradle-wrapper.properties`", "`.sdkmanrc`"],
   },
+  { name: ".NET", evidence: ["`.csproj`", "`.fsproj`", "`.vbproj`", "`global.json`", "`Directory.Build.props`"] },
 ]
